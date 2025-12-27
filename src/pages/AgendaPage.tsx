@@ -1,9 +1,24 @@
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, Plus, Clock } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Clock, Loader2, Pencil, Trash2 } from "lucide-react";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { useAppointments, Appointment, AppointmentInsert } from "@/hooks/useAppointments";
+import { usePatients } from "@/hooks/usePatients";
+import AppointmentFormDialog from "@/components/appointments/AppointmentFormDialog";
+import { format, parseISO, isSameDay } from "date-fns";
+import { ptBR } from "date-fns/locale";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 const daysOfWeek = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const months = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
@@ -13,16 +28,30 @@ const timeSlots = [
   "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30"
 ];
 
-const sampleAppointments = [
-  { time: "08:00", patient: "Maria Silva", type: "Primeira Consulta", doctor: "Dr. Carlos", color: "bg-primary" },
-  { time: "09:30", patient: "João Santos", type: "Retorno", doctor: "Dra. Ana", color: "bg-success" },
-  { time: "14:00", patient: "Ana Costa", type: "Exame", doctor: "Dr. Carlos", color: "bg-warning" },
-  { time: "16:00", patient: "Pedro Oliveira", type: "Primeira Consulta", doctor: "Dra. Ana", color: "bg-primary" },
-];
+const statusColors: Record<string, string> = {
+  scheduled: "bg-primary",
+  confirmed: "bg-success",
+  completed: "bg-muted-foreground",
+  cancelled: "bg-destructive",
+};
+
+const statusLabels: Record<string, string> = {
+  scheduled: "Agendado",
+  confirmed: "Confirmado",
+  completed: "Realizado",
+  cancelled: "Cancelado",
+};
 
 export default function AgendaPage() {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(new Date());
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingAppointment, setEditingAppointment] = useState<Appointment | null>(null);
+  const [deleteAppointment, setDeleteAppointment] = useState<Appointment | null>(null);
+  const [prefillTime, setPrefillTime] = useState<string | null>(null);
+
+  const { appointments, isLoading, createAppointment, updateAppointment, deleteAppointment: deleteAppointmentMutation } = useAppointments();
+  const { patients } = usePatients();
 
   const getDaysInMonth = (date: Date) => {
     const year = date.getFullYear();
@@ -59,6 +88,63 @@ export default function AgendaPage() {
            currentDate.getFullYear() === selectedDate.getFullYear();
   };
 
+  const hasAppointments = (day: number) => {
+    const checkDate = new Date(currentDate.getFullYear(), currentDate.getMonth(), day);
+    return appointments.some(apt => isSameDay(parseISO(apt.appointment_date), checkDate));
+  };
+
+  const selectedDayAppointments = appointments.filter((apt) =>
+    isSameDay(parseISO(apt.appointment_date), selectedDate)
+  );
+
+  const handleSubmit = async (data: AppointmentInsert) => {
+    if (editingAppointment) {
+      await updateAppointment.mutateAsync({ id: editingAppointment.id, ...data });
+    } else {
+      await createAppointment.mutateAsync(data);
+    }
+    setEditingAppointment(null);
+    setPrefillTime(null);
+  };
+
+  const handleNewAppointment = (time?: string) => {
+    setEditingAppointment(null);
+    if (time) {
+      setPrefillTime(time);
+    }
+    setIsFormOpen(true);
+  };
+
+  const handleEdit = (appointment: Appointment) => {
+    setEditingAppointment(appointment);
+    setPrefillTime(null);
+    setIsFormOpen(true);
+  };
+
+  const handleDelete = async () => {
+    if (deleteAppointment) {
+      await deleteAppointmentMutation.mutateAsync(deleteAppointment.id);
+      setDeleteAppointment(null);
+    }
+  };
+
+  const getAppointmentForTime = (time: string) => {
+    return selectedDayAppointments.find((apt) => {
+      const aptTime = apt.appointment_time.slice(0, 5);
+      return aptTime === time;
+    });
+  };
+
+  if (isLoading) {
+    return (
+      <DashboardLayout>
+        <div className="flex items-center justify-center h-64">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      </DashboardLayout>
+    );
+  }
+
   return (
     <DashboardLayout>
       <div className="space-y-6">
@@ -68,7 +154,7 @@ export default function AgendaPage() {
             <h1 className="text-2xl font-bold text-foreground">Agenda</h1>
             <p className="text-muted-foreground">Gerencie os agendamentos da clínica</p>
           </div>
-          <Button variant="hero">
+          <Button variant="hero" onClick={() => handleNewAppointment()}>
             <Plus className="w-4 h-4 mr-2" />
             Novo Agendamento
           </Button>
@@ -105,7 +191,7 @@ export default function AgendaPage() {
                     onClick={() => day && setSelectedDate(new Date(currentDate.getFullYear(), currentDate.getMonth(), day))}
                     disabled={!day}
                     className={cn(
-                      "aspect-square flex items-center justify-center text-sm rounded-lg transition-all",
+                      "aspect-square flex items-center justify-center text-sm rounded-lg transition-all relative",
                       !day && "invisible",
                       day && "hover:bg-accent cursor-pointer",
                       isToday(day!) && "border-2 border-primary",
@@ -113,6 +199,9 @@ export default function AgendaPage() {
                     )}
                   >
                     {day}
+                    {day && hasAppointments(day) && !isSelected(day) && (
+                      <span className="absolute bottom-1 w-1 h-1 rounded-full bg-primary" />
+                    )}
                   </button>
                 ))}
               </div>
@@ -123,19 +212,19 @@ export default function AgendaPage() {
           <Card className="lg:col-span-2 border border-border">
             <CardHeader className="pb-3">
               <CardTitle className="text-lg font-semibold">
-                {selectedDate.getDate()} de {months[selectedDate.getMonth()]} de {selectedDate.getFullYear()}
+                {format(selectedDate, "d 'de' MMMM 'de' yyyy", { locale: ptBR })}
               </CardTitle>
             </CardHeader>
             <CardContent>
               <div className="space-y-2 max-h-[500px] overflow-y-auto pr-2">
                 {timeSlots.map((time) => {
-                  const appointment = sampleAppointments.find(a => a.time === time);
+                  const appointment = getAppointmentForTime(time);
                   
                   return (
                     <div 
                       key={time}
                       className={cn(
-                        "flex items-center gap-4 p-3 rounded-xl transition-all",
+                        "flex items-center gap-4 p-3 rounded-xl transition-all group",
                         appointment 
                           ? "bg-secondary/50 hover:bg-secondary" 
                           : "hover:bg-muted/50 border border-dashed border-border"
@@ -147,17 +236,37 @@ export default function AgendaPage() {
                       </div>
                       
                       {appointment ? (
-                        <div className="flex-1 flex items-center gap-3">
-                          <div className={cn("w-1 h-10 rounded-full", appointment.color)} />
-                          <div>
-                            <p className="font-medium text-foreground">{appointment.patient}</p>
-                            <p className="text-sm text-muted-foreground">
-                              {appointment.type} • {appointment.doctor}
-                            </p>
+                        <>
+                          <div className="flex-1 flex items-center gap-3">
+                            <div className={cn("w-1 h-10 rounded-full", statusColors[appointment.status])} />
+                            <div>
+                              <p className="font-medium text-foreground">
+                                {appointment.patient?.name || "Paciente"}
+                              </p>
+                              <p className="text-sm text-muted-foreground">
+                                {appointment.type} • {statusLabels[appointment.status]}
+                              </p>
+                            </div>
                           </div>
-                        </div>
+                          <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <Button variant="ghost" size="icon" onClick={() => handleEdit(appointment)}>
+                              <Pencil className="w-4 h-4" />
+                            </Button>
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              onClick={() => setDeleteAppointment(appointment)}
+                              className="hover:text-destructive"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          </div>
+                        </>
                       ) : (
-                        <button className="flex-1 text-left text-muted-foreground hover:text-primary transition-colors">
+                        <button 
+                          className="flex-1 text-left text-muted-foreground hover:text-primary transition-colors"
+                          onClick={() => handleNewAppointment(time)}
+                        >
                           + Agendar horário
                         </button>
                       )}
@@ -169,6 +278,40 @@ export default function AgendaPage() {
           </Card>
         </div>
       </div>
+
+      <AppointmentFormDialog
+        open={isFormOpen}
+        onOpenChange={(open) => {
+          setIsFormOpen(open);
+          if (!open) {
+            setPrefillTime(null);
+            setEditingAppointment(null);
+          }
+        }}
+        appointment={editingAppointment}
+        patients={patients}
+        defaultDate={format(selectedDate, "yyyy-MM-dd")}
+        defaultTime={prefillTime || ""}
+        onSubmit={handleSubmit}
+        isLoading={createAppointment.isPending || updateAppointment.isPending}
+      />
+
+      <AlertDialog open={!!deleteAppointment} onOpenChange={() => setDeleteAppointment(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirmar exclusão</AlertDialogTitle>
+            <AlertDialogDescription>
+              Tem certeza que deseja excluir esta consulta? Esta ação não pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              Excluir
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </DashboardLayout>
   );
 }
