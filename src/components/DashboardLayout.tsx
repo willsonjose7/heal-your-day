@@ -12,9 +12,11 @@ import {
   ChevronLeft,
   Menu
 } from "lucide-react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/hooks/useAuth";
+import { useToast } from "@/hooks/use-toast";
 
 const menuItems = [
   { icon: LayoutDashboard, label: "Dashboard", path: "/dashboard" },
@@ -35,6 +37,30 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
+  const { user, signOut } = useAuth();
+  const { toast } = useToast();
+
+  const handleLogout = async () => {
+    try {
+      await signOut();
+      toast({
+        title: "Logout realizado",
+        description: "Você saiu da sua conta com sucesso.",
+      });
+      navigate("/auth");
+    } catch (error) {
+      toast({
+        title: "Erro ao sair",
+        description: "Ocorreu um erro ao tentar sair.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const userEmail = user?.email || "";
+  const userName = user?.user_metadata?.full_name || userEmail.split("@")[0] || "Usuário";
+  const userInitials = userName.split(" ").map((n: string) => n[0]).join("").toUpperCase().slice(0, 2);
 
   return (
     <div className="min-h-screen flex w-full bg-background">
@@ -116,6 +142,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
               "text-sidebar-foreground hover:bg-sidebar-accent",
               collapsed ? "p-2" : "w-full justify-start gap-3"
             )}
+            onClick={handleLogout}
           >
             <LogOut className="w-5 h-5" />
             {!collapsed && <span>Sair</span>}
@@ -143,11 +170,11 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
             </Button>
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-semibold text-sm">
-                RC
+                {userInitials}
               </div>
               <div className="hidden sm:block">
-                <p className="text-sm font-medium text-foreground">Recepção Clínica</p>
-                <p className="text-xs text-muted-foreground">Administrador</p>
+                <p className="text-sm font-medium text-foreground">{userName}</p>
+                <p className="text-xs text-muted-foreground">{userEmail}</p>
               </div>
             </div>
           </div>
