@@ -1,58 +1,137 @@
-import { Calendar, Users, Clock, TrendingUp, AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
+import { Calendar, Users, Clock, TrendingUp, AlertTriangle, CheckCircle2, XCircle, Loader2 } from "lucide-react";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-
-const statsCards = [
-  {
-    title: "Consultas Hoje",
-    value: "24",
-    change: "+3 vs ontem",
-    trend: "up",
-    icon: Calendar,
-    color: "bg-primary/10 text-primary",
-  },
-  {
-    title: "Pacientes Ativos",
-    value: "1,248",
-    change: "+12 esta semana",
-    trend: "up",
-    icon: Users,
-    color: "bg-success/10 text-success",
-  },
-  {
-    title: "Taxa de No-Show",
-    value: "8%",
-    change: "-2% vs mês anterior",
-    trend: "down",
-    icon: AlertTriangle,
-    color: "bg-warning/10 text-warning",
-  },
-  {
-    title: "Tempo Médio de Espera",
-    value: "12min",
-    change: "Dentro da meta",
-    trend: "neutral",
-    icon: Clock,
-    color: "bg-accent text-accent-foreground",
-  },
-];
-
-const upcomingAppointments = [
-  { time: "08:00", patient: "Maria Silva", type: "Primeira Consulta", status: "confirmed", doctor: "Dr. Carlos" },
-  { time: "08:30", patient: "João Santos", type: "Retorno", status: "pending", doctor: "Dra. Ana" },
-  { time: "09:00", patient: "Ana Costa", type: "Exame", status: "confirmed", doctor: "Dr. Carlos" },
-  { time: "09:30", patient: "Pedro Oliveira", type: "Primeira Consulta", status: "cancelled", doctor: "Dra. Ana" },
-  { time: "10:00", patient: "Lucia Ferreira", type: "Retorno", status: "confirmed", doctor: "Dr. Carlos" },
-];
+import { usePatients } from "@/hooks/usePatients";
+import { useAppointments } from "@/hooks/useAppointments";
+import { useMemo } from "react";
+import { format, isToday, startOfWeek, endOfWeek, startOfMonth, subMonths } from "date-fns";
+import { useNavigate } from "react-router-dom";
 
 const statusConfig = {
+  scheduled: { label: "Agendado", icon: Clock, className: "text-warning bg-warning/10" },
   confirmed: { label: "Confirmado", icon: CheckCircle2, className: "text-success bg-success/10" },
-  pending: { label: "Pendente", icon: Clock, className: "text-warning bg-warning/10" },
+  completed: { label: "Concluído", icon: CheckCircle2, className: "text-primary bg-primary/10" },
   cancelled: { label: "Cancelado", icon: XCircle, className: "text-destructive bg-destructive/10" },
+  no_show: { label: "Não compareceu", icon: AlertTriangle, className: "text-destructive bg-destructive/10" },
 };
 
 export default function DashboardHome() {
+  const { patients, isLoading: loadingPatients } = usePatients();
+  const { appointments, isLoading: loadingAppointments } = useAppointments();
+  const navigate = useNavigate();
+  
+  const isLoading = loadingPatients || loadingAppointments;
+
+  const stats = useMemo(() => {
+    const today = new Date();
+    const todayStr = format(today, "yyyy-MM-dd");
+    
+    // Today's appointments
+    const todayAppointments = appointments.filter(a => a.appointment_date === todayStr);
+    
+    // This week's appointments for comparison
+    const weekStart = startOfWeek(today, { weekStartsOn: 1 });
+    const weekEnd = endOfWeek(today, { weekStartsOn: 1 });
+    const thisWeekPatients = patients.filter(p => {
+      const created = new Date(p.created_at);
+      return created >= weekStart && created <= weekEnd;
+    });
+    
+    // No-show rate (this month vs last month)
+    const thisMonth = startOfMonth(today);
+    const lastMonth = startOfMonth(subMonths(today, 1));
+    
+    const thisMonthAppointments = appointments.filter(a => new Date(a.appointment_date) >= thisMonth);
+    const lastMonthAppointments = appointments.filter(a => {
+      const date = new Date(a.appointment_date);
+      return date >= lastMonth && date < thisMonth;
+    });
+    
+    const thisMonthNoShows = thisMonthAppointments.filter(a => a.status === "no_show" || a.status === "cancelled").length;
+    const lastMonthNoShows = lastMonthAppointments.filter(a => a.status === "no_show" || a.status === "cancelled").length;
+    
+    const thisMonthNoShowRate = thisMonthAppointments.length > 0 
+      ? Math.round((thisMonthNoShows / thisMonthAppointments.length) * 100) 
+      : 0;
+    const lastMonthNoShowRate = lastMonthAppointments.length > 0 
+      ? Math.round((lastMonthNoShows / lastMonthAppointments.length) * 100) 
+      : 0;
+    
+    const noShowDiff = thisMonthNoShowRate - lastMonthNoShowRate;
+    
+    // Completed appointments today
+    const completedToday = todayAppointments.filter(a => a.status === "completed").length;
+    
+    return {
+      todayCount: todayAppointments.length,
+      patientsCount: patients.length,
+      newPatientsThisWeek: thisWeekPatients.length,
+      noShowRate: thisMonthNoShowRate,
+      noShowDiff,
+      completedToday,
+      pendingToday: todayAppointments.filter(a => a.status === "scheduled" || a.status === "confirmed").length,
+    };
+  }, [appointments, patients]);
+
+  const upcomingAppointments = useMemo(() => {
+    const todayStr = format(new Date(), "yyyy-MM-dd");
+    return appointments
+      .filter(a => a.appointment_date >= todayStr && a.status !== "cancelled")
+      .slice(0, 5)
+      .map(a => ({
+        time: a.appointment_time.slice(0, 5),
+        patient: a.patient?.name || "Paciente",
+        type: a.type,
+        status: a.status,
+        date: a.appointment_date,
+      }));
+  }, [appointments]);
+
+  const statsCards = [
+    {
+      title: "Consultas Hoje",
+      value: stats.todayCount.toString(),
+      change: `${stats.completedToday} concluídas, ${stats.pendingToday} pendentes`,
+      trend: "neutral" as const,
+      icon: Calendar,
+      color: "bg-primary/10 text-primary",
+    },
+    {
+      title: "Pacientes Cadastrados",
+      value: stats.patientsCount.toString(),
+      change: `+${stats.newPatientsThisWeek} esta semana`,
+      trend: "up" as const,
+      icon: Users,
+      color: "bg-success/10 text-success",
+    },
+    {
+      title: "Taxa de Cancelamento",
+      value: `${stats.noShowRate}%`,
+      change: stats.noShowDiff <= 0 ? `${stats.noShowDiff}% vs mês anterior` : `+${stats.noShowDiff}% vs mês anterior`,
+      trend: stats.noShowDiff <= 0 ? "down" as const : "up" as const,
+      icon: AlertTriangle,
+      color: "bg-warning/10 text-warning",
+    },
+    {
+      title: "Total de Consultas",
+      value: appointments.length.toString(),
+      change: "Todos os agendamentos",
+      trend: "neutral" as const,
+      icon: TrendingUp,
+      color: "bg-accent text-accent-foreground",
+    },
+  ];
+  if (isLoading) {
+    return (
+      <DashboardLayout>
+        <div className="flex items-center justify-center h-64">
+          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        </div>
+      </DashboardLayout>
+    );
+  }
+
   return (
     <DashboardLayout>
       <div className="space-y-6">
@@ -62,7 +141,7 @@ export default function DashboardHome() {
             <h1 className="text-2xl font-bold text-foreground">Dashboard</h1>
             <p className="text-muted-foreground">Visão geral da sua clínica hoje</p>
           </div>
-          <Button variant="hero">
+          <Button variant="hero" onClick={() => navigate("/agenda")}>
             <Calendar className="w-4 h-4 mr-2" />
             Novo Agendamento
           </Button>
@@ -97,35 +176,45 @@ export default function DashboardHome() {
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between">
                 <CardTitle className="text-lg font-semibold">Próximas Consultas</CardTitle>
-                <Button variant="ghost" size="sm">Ver todas</Button>
+                <Button variant="ghost" size="sm" onClick={() => navigate("/agenda")}>Ver todas</Button>
               </div>
             </CardHeader>
             <CardContent>
-              <div className="space-y-3">
-                {upcomingAppointments.map((appointment, index) => {
-                  const status = statusConfig[appointment.status as keyof typeof statusConfig];
-                  const StatusIcon = status.icon;
-                  
-                  return (
-                    <div 
-                      key={index}
-                      className="flex items-center gap-4 p-3 rounded-xl bg-secondary/50 hover:bg-secondary transition-colors"
-                    >
-                      <div className="text-center min-w-[60px]">
-                        <p className="text-lg font-bold text-foreground">{appointment.time}</p>
+              {upcomingAppointments.length === 0 ? (
+                <p className="text-muted-foreground text-center py-8">Nenhuma consulta agendada.</p>
+              ) : (
+                <div className="space-y-3">
+                  {upcomingAppointments.map((appointment, index) => {
+                    const status = statusConfig[appointment.status as keyof typeof statusConfig] || statusConfig.scheduled;
+                    const StatusIcon = status.icon;
+                    const isAppointmentToday = appointment.date === format(new Date(), "yyyy-MM-dd");
+                    
+                    return (
+                      <div 
+                        key={index}
+                        className="flex items-center gap-4 p-3 rounded-xl bg-secondary/50 hover:bg-secondary transition-colors"
+                      >
+                        <div className="text-center min-w-[60px]">
+                          <p className="text-lg font-bold text-foreground">{appointment.time}</p>
+                          {!isAppointmentToday && (
+                            <p className="text-xs text-muted-foreground">
+                              {format(new Date(appointment.date), "dd/MM")}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium text-foreground truncate">{appointment.patient}</p>
+                          <p className="text-sm text-muted-foreground">{appointment.type}</p>
+                        </div>
+                        <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${status.className}`}>
+                          <StatusIcon className="w-3.5 h-3.5" />
+                          <span className="hidden sm:inline">{status.label}</span>
+                        </div>
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium text-foreground truncate">{appointment.patient}</p>
-                        <p className="text-sm text-muted-foreground">{appointment.type} • {appointment.doctor}</p>
-                      </div>
-                      <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${status.className}`}>
-                        <StatusIcon className="w-3.5 h-3.5" />
-                        <span className="hidden sm:inline">{status.label}</span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+                    );
+                  })}
+                </div>
+              )}
             </CardContent>
           </Card>
 
@@ -135,21 +224,21 @@ export default function DashboardHome() {
               <CardTitle className="text-lg font-semibold">Ações Rápidas</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              <Button variant="outline" className="w-full justify-start">
+              <Button variant="outline" className="w-full justify-start" onClick={() => navigate("/pacientes")}>
                 <Users className="w-4 h-4 mr-3" />
                 Cadastrar Paciente
               </Button>
-              <Button variant="outline" className="w-full justify-start">
+              <Button variant="outline" className="w-full justify-start" onClick={() => navigate("/agenda")}>
                 <Calendar className="w-4 h-4 mr-3" />
                 Agendar Consulta
               </Button>
-              <Button variant="outline" className="w-full justify-start">
+              <Button variant="outline" className="w-full justify-start" onClick={() => navigate("/pacientes")}>
                 <Clock className="w-4 h-4 mr-3" />
-                Lista de Espera
+                Ver Pacientes
               </Button>
-              <Button variant="outline" className="w-full justify-start">
+              <Button variant="outline" className="w-full justify-start" onClick={() => navigate("/agenda")}>
                 <TrendingUp className="w-4 h-4 mr-3" />
-                Ver Relatórios
+                Ver Agenda
               </Button>
             </CardContent>
           </Card>
