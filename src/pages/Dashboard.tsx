@@ -4,8 +4,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { usePatients } from "@/hooks/usePatients";
 import { useAppointments } from "@/hooks/useAppointments";
-import { useMemo } from "react";
-import { format, startOfWeek, endOfWeek, startOfMonth, subMonths, eachMonthOfInterval, subDays } from "date-fns";
+import { useMemo, useState } from "react";
+import { format, startOfWeek, endOfWeek, startOfMonth, subMonths, eachMonthOfInterval, subDays, eachDayOfInterval, eachWeekOfInterval } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { useNavigate } from "react-router-dom";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
@@ -19,10 +19,20 @@ const statusConfig = {
   no_show: { label: "Não compareceu", icon: AlertTriangle, className: "text-destructive bg-destructive/10" },
 };
 
+type PeriodFilter = "7d" | "30d" | "6m" | "1y";
+
+const periodOptions: { value: PeriodFilter; label: string }[] = [
+  { value: "7d", label: "7 dias" },
+  { value: "30d", label: "30 dias" },
+  { value: "6m", label: "6 meses" },
+  { value: "1y", label: "1 ano" },
+];
+
 export default function DashboardHome() {
   const { patients, isLoading: loadingPatients } = usePatients();
   const { appointments, isLoading: loadingAppointments } = useAppointments();
   const navigate = useNavigate();
+  const [chartPeriod, setChartPeriod] = useState<PeriodFilter>("6m");
   
   const isLoading = loadingPatients || loadingAppointments;
 
@@ -91,49 +101,84 @@ export default function DashboardHome() {
       }));
   }, [appointments]);
 
-  // Chart data: appointments per month (last 6 months)
-  const appointmentsChartData = useMemo(() => {
+  // Chart data based on selected period
+  const chartData = useMemo(() => {
     const today = new Date();
-    const sixMonthsAgo = subMonths(today, 5);
-    const months = eachMonthOfInterval({ start: sixMonthsAgo, end: today });
     
-    return months.map(month => {
-      const monthStart = startOfMonth(month);
-      const monthEnd = startOfMonth(subDays(startOfMonth(subMonths(month, -1)), 1));
-      
+    const getIntervalConfig = () => {
+      switch (chartPeriod) {
+        case "7d":
+          return {
+            start: subDays(today, 6),
+            intervals: eachDayOfInterval({ start: subDays(today, 6), end: today }),
+            formatLabel: (d: Date) => format(d, "dd/MM", { locale: ptBR }),
+            isInInterval: (date: Date, intervalDate: Date) => 
+              format(date, "yyyy-MM-dd") === format(intervalDate, "yyyy-MM-dd"),
+          };
+        case "30d":
+          return {
+            start: subDays(today, 29),
+            intervals: eachWeekOfInterval({ start: subDays(today, 29), end: today }, { weekStartsOn: 1 }),
+            formatLabel: (d: Date) => format(d, "dd/MM", { locale: ptBR }),
+            isInInterval: (date: Date, intervalDate: Date) => {
+              const weekStart = startOfWeek(intervalDate, { weekStartsOn: 1 });
+              const weekEnd = endOfWeek(intervalDate, { weekStartsOn: 1 });
+              return date >= weekStart && date <= weekEnd;
+            },
+          };
+        case "6m":
+          return {
+            start: subMonths(today, 5),
+            intervals: eachMonthOfInterval({ start: subMonths(today, 5), end: today }),
+            formatLabel: (d: Date) => format(d, "MMM", { locale: ptBR }),
+            isInInterval: (date: Date, intervalDate: Date) => {
+              const monthStart = startOfMonth(intervalDate);
+              const monthEnd = startOfMonth(subMonths(intervalDate, -1));
+              return date >= monthStart && date < monthEnd;
+            },
+          };
+        case "1y":
+          return {
+            start: subMonths(today, 11),
+            intervals: eachMonthOfInterval({ start: subMonths(today, 11), end: today }),
+            formatLabel: (d: Date) => format(d, "MMM", { locale: ptBR }),
+            isInInterval: (date: Date, intervalDate: Date) => {
+              const monthStart = startOfMonth(intervalDate);
+              const monthEnd = startOfMonth(subMonths(intervalDate, -1));
+              return date >= monthStart && date < monthEnd;
+            },
+          };
+      }
+    };
+
+    const config = getIntervalConfig();
+    
+    const appointmentsData = config.intervals.map(interval => {
       const count = appointments.filter(a => {
         const date = new Date(a.appointment_date);
-        return date >= monthStart && date <= monthEnd;
+        return config.isInInterval(date, interval);
       }).length;
       
       return {
-        month: format(month, "MMM", { locale: ptBR }),
+        label: config.formatLabel(interval),
         consultas: count,
       };
     });
-  }, [appointments]);
 
-  // Chart data: patients registered per month (last 6 months)
-  const patientsChartData = useMemo(() => {
-    const today = new Date();
-    const sixMonthsAgo = subMonths(today, 5);
-    const months = eachMonthOfInterval({ start: sixMonthsAgo, end: today });
-    
-    return months.map(month => {
-      const monthStart = startOfMonth(month);
-      const monthEnd = startOfMonth(subMonths(month, -1));
-      
+    const patientsData = config.intervals.map(interval => {
       const count = patients.filter(p => {
         const date = new Date(p.created_at);
-        return date >= monthStart && date < monthEnd;
+        return config.isInInterval(date, interval);
       }).length;
       
       return {
-        month: format(month, "MMM", { locale: ptBR }),
+        label: config.formatLabel(interval),
         pacientes: count,
       };
     });
-  }, [patients]);
+
+    return { appointmentsData, patientsData };
+  }, [appointments, patients, chartPeriod]);
 
   const chartConfig = {
     consultas: {
@@ -303,16 +348,33 @@ export default function DashboardHome() {
         </div>
 
         {/* Charts Section */}
-        <div className="grid lg:grid-cols-2 gap-6">
-          {/* Appointments Evolution Chart */}
-          <Card className="border border-border">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-lg font-semibold">Evolução de Consultas</CardTitle>
-              <p className="text-sm text-muted-foreground">Últimos 6 meses</p>
-            </CardHeader>
+        <div className="space-y-4">
+          {/* Period Filter */}
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-muted-foreground">Período:</span>
+            <div className="flex gap-1">
+              {periodOptions.map((option) => (
+                <Button
+                  key={option.value}
+                  variant={chartPeriod === option.value ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setChartPeriod(option.value)}
+                >
+                  {option.label}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid lg:grid-cols-2 gap-6">
+            {/* Appointments Evolution Chart */}
+            <Card className="border border-border">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg font-semibold">Evolução de Consultas</CardTitle>
+              </CardHeader>
             <CardContent>
               <ChartContainer config={chartConfig} className="h-[250px] w-full">
-                <AreaChart data={appointmentsChartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                <AreaChart data={chartData.appointmentsData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                   <defs>
                     <linearGradient id="fillConsultas" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.3} />
@@ -320,7 +382,7 @@ export default function DashboardHome() {
                     </linearGradient>
                   </defs>
                   <XAxis 
-                    dataKey="month" 
+                    dataKey="label" 
                     tickLine={false} 
                     axisLine={false} 
                     tickMargin={8}
@@ -345,38 +407,38 @@ export default function DashboardHome() {
             </CardContent>
           </Card>
 
-          {/* Patients Evolution Chart */}
-          <Card className="border border-border">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-lg font-semibold">Novos Pacientes</CardTitle>
-              <p className="text-sm text-muted-foreground">Últimos 6 meses</p>
-            </CardHeader>
+            {/* Patients Evolution Chart */}
+            <Card className="border border-border">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg font-semibold">Novos Pacientes</CardTitle>
+              </CardHeader>
             <CardContent>
-              <ChartContainer config={chartConfig} className="h-[250px] w-full">
-                <BarChart data={patientsChartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <XAxis 
-                    dataKey="month" 
+                <ChartContainer config={chartConfig} className="h-[250px] w-full">
+                  <BarChart data={chartData.patientsData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                    <XAxis 
+                      dataKey="label" 
                     tickLine={false} 
                     axisLine={false} 
                     tickMargin={8}
                     className="text-xs text-muted-foreground"
                   />
-                  <YAxis 
-                    tickLine={false} 
-                    axisLine={false} 
-                    tickMargin={8}
-                    className="text-xs text-muted-foreground"
+                    <YAxis 
+                      tickLine={false} 
+                      axisLine={false} 
+                      tickMargin={8}
+                      className="text-xs text-muted-foreground"
                   />
-                  <ChartTooltip content={<ChartTooltipContent />} />
-                  <Bar
-                    dataKey="pacientes"
-                    fill="hsl(var(--success))"
-                    radius={[4, 4, 0, 0]}
-                  />
-                </BarChart>
-              </ChartContainer>
-            </CardContent>
-          </Card>
+                    <ChartTooltip content={<ChartTooltipContent />} />
+                    <Bar
+                      dataKey="pacientes"
+                      fill="hsl(var(--success))"
+                      radius={[4, 4, 0, 0]}
+                    />
+                  </BarChart>
+                </ChartContainer>
+              </CardContent>
+            </Card>
+          </div>
         </div>
       </div>
     </DashboardLayout>
