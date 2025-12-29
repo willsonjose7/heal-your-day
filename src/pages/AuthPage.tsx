@@ -9,6 +9,10 @@ import { useToast } from "@/hooks/use-toast";
 import { Calendar, Loader2, Mail, Lock, User } from "lucide-react";
 import { z } from "zod";
 
+const emailSchema = z.object({
+  email: z.string().trim().email("Email inválido"),
+});
+
 const loginSchema = z.object({
   email: z.string().trim().email("Email inválido"),
   password: z.string().min(6, "Senha deve ter pelo menos 6 caracteres"),
@@ -24,8 +28,10 @@ const signupSchema = z.object({
   path: ["confirmPassword"],
 });
 
+type AuthMode = "login" | "signup" | "forgot";
+
 const AuthPage = () => {
-  const [isLogin, setIsLogin] = useState(true);
+  const [mode, setMode] = useState<AuthMode>("login");
   const [isLoading, setIsLoading] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -157,12 +163,87 @@ const AuthPage = () => {
     });
   };
 
+  const handleForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrors({});
+
+    const result = emailSchema.safeParse({ email });
+    if (!result.success) {
+      const fieldErrors: Record<string, string> = {};
+      result.error.errors.forEach((err) => {
+        if (err.path[0]) {
+          fieldErrors[err.path[0].toString()] = err.message;
+        }
+      });
+      setErrors(fieldErrors);
+      return;
+    }
+
+    setIsLoading(true);
+
+    const redirectUrl = `${window.location.origin}/auth`;
+
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: redirectUrl,
+    });
+
+    setIsLoading(false);
+
+    if (error) {
+      toast({
+        title: "Erro ao enviar email",
+        description: error.message,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    toast({
+      title: "Email enviado!",
+      description: "Verifique sua caixa de entrada para redefinir sua senha.",
+    });
+    setMode("login");
+  };
+
   const resetForm = () => {
     setEmail("");
     setPassword("");
     setConfirmPassword("");
     setFullName("");
     setErrors({});
+  };
+
+  const getFormHandler = () => {
+    switch (mode) {
+      case "login":
+        return handleLogin;
+      case "signup":
+        return handleSignup;
+      case "forgot":
+        return handleForgotPassword;
+    }
+  };
+
+  const getTitle = () => {
+    switch (mode) {
+      case "login":
+        return "Entrar no sistema";
+      case "signup":
+        return "Criar conta";
+      case "forgot":
+        return "Recuperar senha";
+    }
+  };
+
+  const getDescription = () => {
+    switch (mode) {
+      case "login":
+        return "Acesse sua conta para gerenciar sua clínica";
+      case "signup":
+        return "Crie sua conta para começar a usar o sistema";
+      case "forgot":
+        return "Informe seu email para receber o link de recuperação";
+    }
   };
 
   return (
@@ -180,18 +261,12 @@ const AuthPage = () => {
 
         <Card className="border-0 shadow-xl animate-scale-in">
           <CardHeader className="text-center pb-4">
-            <CardTitle className="text-2xl">
-              {isLogin ? "Entrar no sistema" : "Criar conta"}
-            </CardTitle>
-            <CardDescription>
-              {isLogin
-                ? "Acesse sua conta para gerenciar sua clínica"
-                : "Crie sua conta para começar a usar o sistema"}
-            </CardDescription>
+            <CardTitle className="text-2xl">{getTitle()}</CardTitle>
+            <CardDescription>{getDescription()}</CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={isLogin ? handleLogin : handleSignup} className="space-y-4">
-              {!isLogin && (
+            <form onSubmit={getFormHandler()} className="space-y-4">
+              {mode === "signup" && (
                 <div className="space-y-2">
                   <Label htmlFor="fullName">Nome completo</Label>
                   <div className="relative">
@@ -231,26 +306,28 @@ const AuthPage = () => {
                 )}
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="password">Senha</Label>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    id="password"
-                    type="password"
-                    placeholder="••••••••"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="pl-10"
-                    disabled={isLoading}
-                  />
+              {mode !== "forgot" && (
+                <div className="space-y-2">
+                  <Label htmlFor="password">Senha</Label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      id="password"
+                      type="password"
+                      placeholder="••••••••"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="pl-10"
+                      disabled={isLoading}
+                    />
+                  </div>
+                  {errors.password && (
+                    <p className="text-sm text-destructive">{errors.password}</p>
+                  )}
                 </div>
-                {errors.password && (
-                  <p className="text-sm text-destructive">{errors.password}</p>
-                )}
-              </div>
+              )}
 
-              {!isLogin && (
+              {mode === "signup" && (
                 <div className="space-y-2">
                   <Label htmlFor="confirmPassword">Confirmar senha</Label>
                   <div className="relative">
@@ -271,6 +348,22 @@ const AuthPage = () => {
                 </div>
               )}
 
+              {mode === "login" && (
+                <div className="text-right">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode("forgot");
+                      resetForm();
+                    }}
+                    className="text-sm text-primary hover:underline"
+                    disabled={isLoading}
+                  >
+                    Esqueceu a senha?
+                  </button>
+                </div>
+              )}
+
               <Button
                 type="submit"
                 className="w-full bg-gradient-primary hover:opacity-90 transition-opacity"
@@ -279,31 +372,50 @@ const AuthPage = () => {
                 {isLoading ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    {isLogin ? "Entrando..." : "Cadastrando..."}
+                    {mode === "login" ? "Entrando..." : mode === "signup" ? "Cadastrando..." : "Enviando..."}
                   </>
-                ) : isLogin ? (
+                ) : mode === "login" ? (
                   "Entrar"
-                ) : (
+                ) : mode === "signup" ? (
                   "Criar conta"
+                ) : (
+                  "Enviar email de recuperação"
                 )}
               </Button>
             </form>
 
-            <div className="mt-6 text-center">
-              <p className="text-sm text-muted-foreground">
-                {isLogin ? "Não tem uma conta?" : "Já tem uma conta?"}{" "}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsLogin(!isLogin);
-                    resetForm();
-                  }}
-                  className="font-medium text-primary hover:underline"
-                  disabled={isLoading}
-                >
-                  {isLogin ? "Cadastre-se" : "Faça login"}
-                </button>
-              </p>
+            <div className="mt-6 text-center space-y-2">
+              {mode === "forgot" ? (
+                <p className="text-sm text-muted-foreground">
+                  Lembrou a senha?{" "}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode("login");
+                      resetForm();
+                    }}
+                    className="font-medium text-primary hover:underline"
+                    disabled={isLoading}
+                  >
+                    Voltar ao login
+                  </button>
+                </p>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  {mode === "login" ? "Não tem uma conta?" : "Já tem uma conta?"}{" "}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode(mode === "login" ? "signup" : "login");
+                      resetForm();
+                    }}
+                    className="font-medium text-primary hover:underline"
+                    disabled={isLoading}
+                  >
+                    {mode === "login" ? "Cadastre-se" : "Faça login"}
+                  </button>
+                </p>
+              )}
             </div>
           </CardContent>
         </Card>
