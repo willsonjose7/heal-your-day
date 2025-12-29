@@ -5,8 +5,11 @@ import { Button } from "@/components/ui/button";
 import { usePatients } from "@/hooks/usePatients";
 import { useAppointments } from "@/hooks/useAppointments";
 import { useMemo } from "react";
-import { format, isToday, startOfWeek, endOfWeek, startOfMonth, subMonths } from "date-fns";
+import { format, startOfWeek, endOfWeek, startOfMonth, subMonths, eachMonthOfInterval, subDays } from "date-fns";
+import { ptBR } from "date-fns/locale";
 import { useNavigate } from "react-router-dom";
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
+import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer, BarChart, Bar } from "recharts";
 
 const statusConfig = {
   scheduled: { label: "Agendado", icon: Clock, className: "text-warning bg-warning/10" },
@@ -87,6 +90,61 @@ export default function DashboardHome() {
         date: a.appointment_date,
       }));
   }, [appointments]);
+
+  // Chart data: appointments per month (last 6 months)
+  const appointmentsChartData = useMemo(() => {
+    const today = new Date();
+    const sixMonthsAgo = subMonths(today, 5);
+    const months = eachMonthOfInterval({ start: sixMonthsAgo, end: today });
+    
+    return months.map(month => {
+      const monthStart = startOfMonth(month);
+      const monthEnd = startOfMonth(subDays(startOfMonth(subMonths(month, -1)), 1));
+      
+      const count = appointments.filter(a => {
+        const date = new Date(a.appointment_date);
+        return date >= monthStart && date <= monthEnd;
+      }).length;
+      
+      return {
+        month: format(month, "MMM", { locale: ptBR }),
+        consultas: count,
+      };
+    });
+  }, [appointments]);
+
+  // Chart data: patients registered per month (last 6 months)
+  const patientsChartData = useMemo(() => {
+    const today = new Date();
+    const sixMonthsAgo = subMonths(today, 5);
+    const months = eachMonthOfInterval({ start: sixMonthsAgo, end: today });
+    
+    return months.map(month => {
+      const monthStart = startOfMonth(month);
+      const monthEnd = startOfMonth(subMonths(month, -1));
+      
+      const count = patients.filter(p => {
+        const date = new Date(p.created_at);
+        return date >= monthStart && date < monthEnd;
+      }).length;
+      
+      return {
+        month: format(month, "MMM", { locale: ptBR }),
+        pacientes: count,
+      };
+    });
+  }, [patients]);
+
+  const chartConfig = {
+    consultas: {
+      label: "Consultas",
+      color: "hsl(var(--primary))",
+    },
+    pacientes: {
+      label: "Pacientes",
+      color: "hsl(var(--success))",
+    },
+  };
 
   const statsCards = [
     {
@@ -240,6 +298,83 @@ export default function DashboardHome() {
                 <TrendingUp className="w-4 h-4 mr-3" />
                 Ver Agenda
               </Button>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Charts Section */}
+        <div className="grid lg:grid-cols-2 gap-6">
+          {/* Appointments Evolution Chart */}
+          <Card className="border border-border">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-lg font-semibold">Evolução de Consultas</CardTitle>
+              <p className="text-sm text-muted-foreground">Últimos 6 meses</p>
+            </CardHeader>
+            <CardContent>
+              <ChartContainer config={chartConfig} className="h-[250px] w-full">
+                <AreaChart data={appointmentsChartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="fillConsultas" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.3} />
+                      <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <XAxis 
+                    dataKey="month" 
+                    tickLine={false} 
+                    axisLine={false} 
+                    tickMargin={8}
+                    className="text-xs text-muted-foreground"
+                  />
+                  <YAxis 
+                    tickLine={false} 
+                    axisLine={false} 
+                    tickMargin={8}
+                    className="text-xs text-muted-foreground"
+                  />
+                  <ChartTooltip content={<ChartTooltipContent />} />
+                  <Area
+                    type="monotone"
+                    dataKey="consultas"
+                    stroke="hsl(var(--primary))"
+                    strokeWidth={2}
+                    fill="url(#fillConsultas)"
+                  />
+                </AreaChart>
+              </ChartContainer>
+            </CardContent>
+          </Card>
+
+          {/* Patients Evolution Chart */}
+          <Card className="border border-border">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-lg font-semibold">Novos Pacientes</CardTitle>
+              <p className="text-sm text-muted-foreground">Últimos 6 meses</p>
+            </CardHeader>
+            <CardContent>
+              <ChartContainer config={chartConfig} className="h-[250px] w-full">
+                <BarChart data={patientsChartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                  <XAxis 
+                    dataKey="month" 
+                    tickLine={false} 
+                    axisLine={false} 
+                    tickMargin={8}
+                    className="text-xs text-muted-foreground"
+                  />
+                  <YAxis 
+                    tickLine={false} 
+                    axisLine={false} 
+                    tickMargin={8}
+                    className="text-xs text-muted-foreground"
+                  />
+                  <ChartTooltip content={<ChartTooltipContent />} />
+                  <Bar
+                    dataKey="pacientes"
+                    fill="hsl(var(--success))"
+                    radius={[4, 4, 0, 0]}
+                  />
+                </BarChart>
+              </ChartContainer>
             </CardContent>
           </Card>
         </div>
