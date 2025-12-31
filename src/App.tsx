@@ -11,6 +11,13 @@ import Dashboard from "./pages/Dashboard";
 import AgendaPage from "./pages/AgendaPage";
 import PatientsPage from "./pages/PatientsPage";
 import BookingPage from "./pages/BookingPage";
+import RemindersPage from "./pages/RemindersPage";
+import HealthPlansPage from "./pages/HealthPlansPage";
+import ReportsPage from "./pages/ReportsPage";
+import MedicalRecordsPage from "./pages/MedicalRecordsPage";
+import SettingsPage from "./pages/SettingsPage";
+import ProfilePage from "./pages/ProfilePage";
+import FinancialPage from "./pages/FinancialPage";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -25,32 +32,17 @@ const App = () => (
           <Routes>
             <Route path="/" element={<LandingPage />} />
             <Route path="/auth" element={<AuthPage />} />
-            <Route
-              path="/dashboard"
-              element={
-                <ProtectedRoute>
-                  <Dashboard />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/dashboard/agenda"
-              element={
-                <ProtectedRoute>
-                  <AgendaPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/dashboard/pacientes"
-              element={
-                <ProtectedRoute>
-                  <PatientsPage />
-                </ProtectedRoute>
-              }
-            />
+            <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+            <Route path="/dashboard/agenda" element={<ProtectedRoute><AgendaPage /></ProtectedRoute>} />
+            <Route path="/dashboard/pacientes" element={<ProtectedRoute><PatientsPage /></ProtectedRoute>} />
+            <Route path="/dashboard/lembretes" element={<ProtectedRoute><RemindersPage /></ProtectedRoute>} />
+            <Route path="/dashboard/convenios" element={<ProtectedRoute><HealthPlansPage /></ProtectedRoute>} />
+            <Route path="/dashboard/relatorios" element={<ProtectedRoute><ReportsPage /></ProtectedRoute>} />
+            <Route path="/dashboard/prontuarios" element={<ProtectedRoute><MedicalRecordsPage /></ProtectedRoute>} />
+            <Route path="/dashboard/configuracoes" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
+            <Route path="/dashboard/perfil" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+            <Route path="/dashboard/financeiro" element={<ProtectedRoute><FinancialPage /></ProtectedRoute>} />
             <Route path="/agendar" element={<BookingPage />} />
-            {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>

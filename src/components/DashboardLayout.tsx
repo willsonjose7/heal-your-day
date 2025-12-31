@@ -22,10 +22,11 @@ const menuItems = [
   { icon: LayoutDashboard, label: "Dashboard", path: "/dashboard" },
   { icon: Calendar, label: "Agenda", path: "/dashboard/agenda" },
   { icon: Users, label: "Pacientes", path: "/dashboard/pacientes" },
+  { icon: FileText, label: "Prontuários", path: "/dashboard/prontuarios" },
   { icon: Bell, label: "Lembretes", path: "/dashboard/lembretes" },
   { icon: Building2, label: "Convênios", path: "/dashboard/convenios" },
+  { icon: BarChart3, label: "Financeiro", path: "/dashboard/financeiro" },
   { icon: BarChart3, label: "Relatórios", path: "/dashboard/relatorios" },
-  { icon: FileText, label: "Prontuários", path: "/dashboard/prontuarios" },
   { icon: Settings, label: "Configurações", path: "/dashboard/configuracoes" },
 ];
 
