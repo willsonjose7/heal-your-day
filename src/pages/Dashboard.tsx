@@ -1,15 +1,18 @@
-import { Calendar, Users, Clock, TrendingUp, AlertTriangle, CheckCircle2, XCircle, Loader2 } from "lucide-react";
+import { Calendar, Users, Clock, TrendingUp, AlertTriangle, CheckCircle2, XCircle, Loader2, DollarSign, ArrowUpCircle, ArrowDownCircle, RefreshCw } from "lucide-react";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { usePatients } from "@/hooks/usePatients";
 import { useAppointments } from "@/hooks/useAppointments";
-import { useMemo, useState } from "react";
+import { useFinancialTransactions } from "@/hooks/useFinancialTransactions";
+import { useMemo, useState, useEffect } from "react";
 import { format, startOfWeek, endOfWeek, startOfMonth, subMonths, eachMonthOfInterval, subDays, eachDayOfInterval, eachWeekOfInterval } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { useNavigate } from "react-router-dom";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer, BarChart, Bar } from "recharts";
+import { supabase } from "@/integrations/supabase/client";
+import { useQueryClient } from "@tanstack/react-query";
 
 const statusConfig = {
   scheduled: { label: "Agendado", icon: Clock, className: "text-warning bg-warning/10" },
@@ -31,10 +34,73 @@ const periodOptions: { value: PeriodFilter; label: string }[] = [
 export default function DashboardHome() {
   const { patients, isLoading: loadingPatients } = usePatients();
   const { appointments, isLoading: loadingAppointments } = useAppointments();
+  const { transactions, isLoading: loadingTransactions } = useFinancialTransactions();
   const navigate = useNavigate();
   const [chartPeriod, setChartPeriod] = useState<PeriodFilter>("6m");
+  const [lastUpdate, setLastUpdate] = useState(new Date());
+  const queryClient = useQueryClient();
   
-  const isLoading = loadingPatients || loadingAppointments;
+  const isLoading = loadingPatients || loadingAppointments || loadingTransactions;
+
+  // Real-time subscriptions
+  useEffect(() => {
+    const channel = supabase
+      .channel('dashboard-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'appointments' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['appointments'] });
+        setLastUpdate(new Date());
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'patients' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['patients'] });
+        setLastUpdate(new Date());
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'financial_transactions' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['financial_transactions'] });
+        setLastUpdate(new Date());
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [queryClient]);
+
+  // Daily financial summary
+  const financialSummary = useMemo(() => {
+    const todayStr = format(new Date(), "yyyy-MM-dd");
+    
+    const todayReceivables = transactions.filter(t => 
+      t.type === "receivable" && t.due_date === todayStr
+    );
+    const todayPayables = transactions.filter(t => 
+      t.type === "payable" && t.due_date === todayStr
+    );
+    
+    const totalReceivableToday = todayReceivables.reduce((sum, t) => sum + Number(t.amount), 0);
+    const totalPayableToday = todayPayables.reduce((sum, t) => sum + Number(t.amount), 0);
+    const paidToday = todayReceivables.filter(t => t.status === "paid").reduce((sum, t) => sum + Number(t.amount), 0);
+    const pendingToday = todayReceivables.filter(t => t.status === "pending").reduce((sum, t) => sum + Number(t.amount), 0);
+    
+    // Overall pending amounts
+    const totalPendingReceivables = transactions
+      .filter(t => t.type === "receivable" && t.status === "pending")
+      .reduce((sum, t) => sum + Number(t.amount), 0);
+    const totalOverdue = transactions
+      .filter(t => t.status === "overdue")
+      .reduce((sum, t) => sum + Number(t.amount), 0);
+    
+    return {
+      totalReceivableToday,
+      totalPayableToday,
+      paidToday,
+      pendingToday,
+      balanceToday: totalReceivableToday - totalPayableToday,
+      totalPendingReceivables,
+      totalOverdue,
+      receivablesCount: todayReceivables.length,
+      payablesCount: todayPayables.length,
+    };
+  }, [transactions]);
 
   const stats = useMemo(() => {
     const today = new Date();
@@ -271,6 +337,93 @@ export default function DashboardHome() {
             </Card>
           ))}
         </div>
+
+        {/* Financial Summary Today */}
+        <Card className="border border-border bg-gradient-to-r from-primary/5 to-success/5">
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-lg font-semibold flex items-center gap-2">
+                <DollarSign className="w-5 h-5 text-primary" />
+                Resumo Financeiro do Dia
+              </CardTitle>
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <RefreshCw className="w-3 h-3" />
+                Atualizado: {format(lastUpdate, "HH:mm:ss")}
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="p-4 rounded-xl bg-success/10 border border-success/20">
+                <div className="flex items-center gap-2 mb-2">
+                  <ArrowUpCircle className="w-4 h-4 text-success" />
+                  <span className="text-sm text-muted-foreground">A Receber Hoje</span>
+                </div>
+                <p className="text-2xl font-bold text-success">
+                  R$ {financialSummary.totalReceivableToday.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {financialSummary.receivablesCount} lançamento(s)
+                </p>
+              </div>
+              
+              <div className="p-4 rounded-xl bg-destructive/10 border border-destructive/20">
+                <div className="flex items-center gap-2 mb-2">
+                  <ArrowDownCircle className="w-4 h-4 text-destructive" />
+                  <span className="text-sm text-muted-foreground">A Pagar Hoje</span>
+                </div>
+                <p className="text-2xl font-bold text-destructive">
+                  R$ {financialSummary.totalPayableToday.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {financialSummary.payablesCount} lançamento(s)
+                </p>
+              </div>
+              
+              <div className="p-4 rounded-xl bg-primary/10 border border-primary/20">
+                <div className="flex items-center gap-2 mb-2">
+                  <CheckCircle2 className="w-4 h-4 text-primary" />
+                  <span className="text-sm text-muted-foreground">Recebido Hoje</span>
+                </div>
+                <p className="text-2xl font-bold text-primary">
+                  R$ {financialSummary.paidToday.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Pendente: R$ {financialSummary.pendingToday.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                </p>
+              </div>
+              
+              <div className={`p-4 rounded-xl border ${financialSummary.balanceToday >= 0 ? 'bg-success/10 border-success/20' : 'bg-destructive/10 border-destructive/20'}`}>
+                <div className="flex items-center gap-2 mb-2">
+                  <TrendingUp className="w-4 h-4" />
+                  <span className="text-sm text-muted-foreground">Saldo do Dia</span>
+                </div>
+                <p className={`text-2xl font-bold ${financialSummary.balanceToday >= 0 ? 'text-success' : 'text-destructive'}`}>
+                  R$ {financialSummary.balanceToday.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {financialSummary.totalOverdue > 0 && (
+                    <span className="text-destructive">Vencido: R$ {financialSummary.totalOverdue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
+                  )}
+                </p>
+              </div>
+            </div>
+            
+            {financialSummary.totalPendingReceivables > 0 && (
+              <div className="mt-4 p-3 rounded-lg bg-warning/10 border border-warning/20 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-warning" />
+                  <span className="text-sm">
+                    Total a receber pendente: <strong>R$ {financialSummary.totalPendingReceivables.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</strong>
+                  </span>
+                </div>
+                <Button variant="outline" size="sm" onClick={() => navigate("/financeiro")}>
+                  Ver detalhes
+                </Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
 
         {/* Main Content Grid */}
         <div className="grid lg:grid-cols-3 gap-6">
