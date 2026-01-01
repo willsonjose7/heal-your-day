@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { BarChart3, TrendingUp, TrendingDown, Users, Calendar, DollarSign, Loader2 } from "lucide-react";
+import { BarChart3, TrendingUp, TrendingDown, Users, Calendar, DollarSign, Loader2, Download } from "lucide-react";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -7,9 +7,10 @@ import { usePatients } from "@/hooks/usePatients";
 import { useAppointments } from "@/hooks/useAppointments";
 import { useFinancialTransactions } from "@/hooks/useFinancialTransactions";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
-import { BarChart, Bar, XAxis, YAxis, PieChart, Pie, Cell, ResponsiveContainer } from "recharts";
+import { BarChart, Bar, XAxis, YAxis, PieChart, Pie, Cell, ResponsiveContainer, LineChart, Line, AreaChart, Area } from "recharts";
 import { format, subMonths, startOfMonth, endOfMonth, eachMonthOfInterval } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { exportToPDF } from "@/lib/pdfExport";
 
 const COLORS = ["hsl(var(--primary))", "hsl(var(--success))", "hsl(var(--warning))", "hsl(var(--destructive))", "hsl(var(--muted-foreground))"];
 
@@ -78,6 +79,39 @@ export default function ReportsPage() {
     });
   }, [appointments, periodMonths]);
 
+  const financialByMonth = useMemo(() => {
+    const now = new Date();
+    const intervals = eachMonthOfInterval({
+      start: subMonths(now, periodMonths - 1),
+      end: now,
+    });
+
+    return intervals.map(interval => {
+      const monthStart = startOfMonth(interval);
+      const monthEnd = endOfMonth(interval);
+      
+      const monthTransactions = transactions.filter(t => {
+        const date = new Date(t.due_date);
+        return date >= monthStart && date <= monthEnd;
+      });
+
+      const receitas = monthTransactions
+        .filter(t => t.type === "receivable" && t.status === "paid")
+        .reduce((sum, t) => sum + Number(t.amount), 0);
+
+      const despesas = monthTransactions
+        .filter(t => t.type === "payable" && t.status === "paid")
+        .reduce((sum, t) => sum + Number(t.amount), 0);
+
+      return {
+        month: format(interval, "MMM", { locale: ptBR }),
+        receitas,
+        despesas,
+        lucro: receitas - despesas,
+      };
+    });
+  }, [transactions, periodMonths]);
+
   const appointmentsByStatus = useMemo(() => {
     const statusCounts = appointments.reduce((acc, a) => {
       acc[a.status] = (acc[a.status] || 0) + 1;
@@ -100,6 +134,60 @@ export default function ReportsPage() {
 
   const chartConfig = {
     consultas: { label: "Consultas", color: "hsl(var(--primary))" },
+    receitas: { label: "Receitas", color: "hsl(var(--success))" },
+    despesas: { label: "Despesas", color: "hsl(var(--destructive))" },
+    lucro: { label: "Lucro", color: "hsl(var(--primary))" },
+  };
+
+  const handleExportAppointments = () => {
+    exportToPDF({
+      title: "Relatório de Consultas",
+      subtitle: `Período: ${period === "3m" ? "3 meses" : period === "6m" ? "6 meses" : "1 ano"}`,
+      columns: ["Mês", "Consultas"],
+      rows: appointmentsByMonth.map(item => [item.month, item.consultas]),
+      summary: [
+        { label: "Total Consultas", value: stats.totalAppointments },
+        { label: "Concluídas", value: stats.completedAppointments },
+        { label: "Taxa Conclusão", value: `${stats.completionRate}%` },
+      ],
+    });
+  };
+
+  const handleExportFinancial = () => {
+    exportToPDF({
+      title: "Relatório Financeiro",
+      subtitle: `Período: ${period === "3m" ? "3 meses" : period === "6m" ? "6 meses" : "1 ano"}`,
+      columns: ["Mês", "Receitas (R$)", "Despesas (R$)", "Lucro (R$)"],
+      rows: financialByMonth.map(item => [
+        item.month,
+        item.receitas.toLocaleString("pt-BR"),
+        item.despesas.toLocaleString("pt-BR"),
+        item.lucro.toLocaleString("pt-BR"),
+      ]),
+      summary: [
+        { label: "Receita Total", value: `R$ ${stats.totalRevenue.toLocaleString("pt-BR")}` },
+        { label: "Despesas", value: `R$ ${stats.totalExpenses.toLocaleString("pt-BR")}` },
+        { label: "Lucro", value: `R$ ${stats.profit.toLocaleString("pt-BR")}` },
+      ],
+    });
+  };
+
+  const handleExportPatients = () => {
+    exportToPDF({
+      title: "Relatório de Pacientes",
+      subtitle: `Período: ${period === "3m" ? "3 meses" : period === "6m" ? "6 meses" : "1 ano"}`,
+      columns: ["Nome", "Email", "Telefone", "Data Cadastro"],
+      rows: patients.map(p => [
+        p.name,
+        p.email || "-",
+        p.phone || "-",
+        format(new Date(p.created_at), "dd/MM/yyyy", { locale: ptBR }),
+      ]),
+      summary: [
+        { label: "Total Pacientes", value: patients.length },
+        { label: "Novos no Período", value: stats.newPatients },
+      ],
+    });
   };
 
   if (isLoading) {
@@ -120,7 +208,7 @@ export default function ReportsPage() {
             <h1 className="text-2xl font-bold text-foreground">Relatórios</h1>
             <p className="text-muted-foreground">Análise de desempenho da clínica</p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-2 flex-wrap">
             {(["3m", "6m", "1y"] as PeriodFilter[]).map((p) => (
               <Button
                 key={p}
@@ -132,6 +220,22 @@ export default function ReportsPage() {
               </Button>
             ))}
           </div>
+        </div>
+
+        {/* Export Buttons */}
+        <div className="flex gap-2 flex-wrap">
+          <Button variant="outline" size="sm" onClick={handleExportAppointments}>
+            <Download className="w-4 h-4 mr-2" />
+            Exportar Consultas
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleExportFinancial}>
+            <Download className="w-4 h-4 mr-2" />
+            Exportar Financeiro
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleExportPatients}>
+            <Download className="w-4 h-4 mr-2" />
+            Exportar Pacientes
+          </Button>
         </div>
 
         {/* Summary Cards */}
@@ -196,7 +300,7 @@ export default function ReportsPage() {
           </Card>
         </div>
 
-        {/* Charts */}
+        {/* Charts Row 1 */}
         <div className="grid lg:grid-cols-2 gap-6">
           <Card>
             <CardHeader>
@@ -239,6 +343,48 @@ export default function ReportsPage() {
                   </PieChart>
                 </ResponsiveContainer>
               </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Financial Charts */}
+        <div className="grid lg:grid-cols-2 gap-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Receitas vs Despesas</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ChartContainer config={chartConfig} className="h-[300px] w-full">
+                <BarChart data={financialByMonth}>
+                  <XAxis dataKey="month" tickLine={false} axisLine={false} />
+                  <YAxis tickLine={false} axisLine={false} tickFormatter={(v) => `R$${v}`} />
+                  <ChartTooltip content={<ChartTooltipContent />} />
+                  <Bar dataKey="receitas" fill="hsl(var(--success))" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="despesas" fill="hsl(var(--destructive))" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ChartContainer>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Evolução do Lucro</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ChartContainer config={chartConfig} className="h-[300px] w-full">
+                <AreaChart data={financialByMonth}>
+                  <XAxis dataKey="month" tickLine={false} axisLine={false} />
+                  <YAxis tickLine={false} axisLine={false} tickFormatter={(v) => `R$${v}`} />
+                  <ChartTooltip content={<ChartTooltipContent />} />
+                  <Area 
+                    type="monotone" 
+                    dataKey="lucro" 
+                    stroke="hsl(var(--primary))" 
+                    fill="hsl(var(--primary))" 
+                    fillOpacity={0.2} 
+                  />
+                </AreaChart>
+              </ChartContainer>
             </CardContent>
           </Card>
         </div>

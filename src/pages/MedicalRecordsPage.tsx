@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FileText, Plus, Trash2, Eye, Search, Loader2 } from "lucide-react";
+import { FileText, Plus, Trash2, Eye, Search, Loader2, Download } from "lucide-react";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { useMedicalRecords } from "@/hooks/useMedicalRecords";
 import { usePatients } from "@/hooks/usePatients";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { exportMedicalRecordToPDF, exportToPDF } from "@/lib/pdfExport";
 
 export default function MedicalRecordsPage() {
   const [selectedPatient, setSelectedPatient] = useState<string>("");
@@ -269,8 +270,26 @@ export default function MedicalRecordsPage() {
                         </DialogTrigger>
                         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                           <DialogHeader>
-                            <DialogTitle>
-                              Prontuário - {record.patient?.name}
+                            <DialogTitle className="flex items-center justify-between">
+                              <span>Prontuário - {record.patient?.name}</span>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => exportMedicalRecordToPDF({
+                                  patient_name: record.patient?.name || "Paciente",
+                                  record_date: record.record_date,
+                                  chief_complaint: record.chief_complaint,
+                                  history: record.history,
+                                  physical_examination: record.physical_examination,
+                                  diagnosis: record.diagnosis,
+                                  treatment_plan: record.treatment_plan,
+                                  prescription: record.prescription,
+                                  notes: record.notes,
+                                })}
+                              >
+                                <Download className="w-4 h-4 mr-2" />
+                                PDF
+                              </Button>
                             </DialogTitle>
                           </DialogHeader>
                           <div className="space-y-4">
