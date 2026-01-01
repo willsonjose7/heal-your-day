@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { DollarSign, Plus, Trash2, Edit, TrendingUp, TrendingDown, Loader2 } from "lucide-react";
+import { DollarSign, Plus, Trash2, Edit, TrendingUp, TrendingDown, Loader2, Download } from "lucide-react";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,10 +9,13 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
+import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
 import { useFinancialTransactions } from "@/hooks/useFinancialTransactions";
 import { usePatients } from "@/hooks/usePatients";
-import { format } from "date-fns";
+import { format, subMonths, startOfMonth, endOfMonth, eachMonthOfInterval } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { exportToPDF } from "@/lib/pdfExport";
 
 const categories = {
   receivable: ["Consulta", "Procedimento", "Exame", "Retorno", "Outro"],
@@ -26,9 +29,11 @@ const statusConfig = {
   cancelled: { label: "Cancelado", className: "text-muted-foreground bg-muted" },
 };
 
+const CHART_COLORS = ["hsl(var(--primary))", "hsl(var(--success))", "hsl(var(--warning))", "hsl(var(--destructive))", "hsl(var(--muted-foreground))"];
+
 export default function FinancialPage() {
   const [activeTab, setActiveTab] = useState<"receivable" | "payable">("receivable");
-  const { transactions, isLoading, createTransaction, updateTransaction, deleteTransaction } = useFinancialTransactions(activeTab);
+  const { transactions, isLoading, createTransaction, updateTransaction, deleteTransaction } = useFinancialTransactions();
   const { patients } = usePatients();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingTransaction, setEditingTransaction] = useState<string | null>(null);
@@ -41,6 +46,11 @@ export default function FinancialPage() {
     patient_id: "",
     notes: "",
   });
+
+  const filteredTransactions = useMemo(() => 
+    transactions.filter(t => t.type === activeTab),
+    [transactions, activeTab]
+  );
 
   const resetForm = () => {
     setFormData({
@@ -85,11 +95,83 @@ export default function FinancialPage() {
   };
 
   const summary = useMemo(() => {
-    const total = transactions.reduce((sum, t) => sum + Number(t.amount), 0);
-    const paid = transactions.filter(t => t.status === "paid").reduce((sum, t) => sum + Number(t.amount), 0);
-    const pending = transactions.filter(t => t.status === "pending").reduce((sum, t) => sum + Number(t.amount), 0);
+    const total = filteredTransactions.reduce((sum, t) => sum + Number(t.amount), 0);
+    const paid = filteredTransactions.filter(t => t.status === "paid").reduce((sum, t) => sum + Number(t.amount), 0);
+    const pending = filteredTransactions.filter(t => t.status === "pending").reduce((sum, t) => sum + Number(t.amount), 0);
     return { total, paid, pending };
+  }, [filteredTransactions]);
+
+  const financialByMonth = useMemo(() => {
+    const now = new Date();
+    const intervals = eachMonthOfInterval({
+      start: subMonths(now, 5),
+      end: now,
+    });
+
+    return intervals.map(interval => {
+      const monthStart = startOfMonth(interval);
+      const monthEnd = endOfMonth(interval);
+      
+      const monthTransactions = transactions.filter(t => {
+        const date = new Date(t.due_date);
+        return date >= monthStart && date <= monthEnd;
+      });
+
+      const receitas = monthTransactions
+        .filter(t => t.type === "receivable" && t.status === "paid")
+        .reduce((sum, t) => sum + Number(t.amount), 0);
+
+      const despesas = monthTransactions
+        .filter(t => t.type === "payable" && t.status === "paid")
+        .reduce((sum, t) => sum + Number(t.amount), 0);
+
+      return {
+        month: format(interval, "MMM", { locale: ptBR }),
+        receitas,
+        despesas,
+      };
+    });
   }, [transactions]);
+
+  const categoryBreakdown = useMemo(() => {
+    const grouped = filteredTransactions.reduce((acc, t) => {
+      acc[t.category] = (acc[t.category] || 0) + Number(t.amount);
+      return acc;
+    }, {} as Record<string, number>);
+
+    return Object.entries(grouped).map(([name, value]) => ({ name, value }));
+  }, [filteredTransactions]);
+
+  const chartConfig = {
+    receitas: { label: "Receitas", color: "hsl(var(--success))" },
+    despesas: { label: "Despesas", color: "hsl(var(--destructive))" },
+  };
+
+  const handleExport = () => {
+    const statusLabels: Record<string, string> = {
+      pending: "Pendente",
+      paid: "Pago",
+      overdue: "Vencido",
+      cancelled: "Cancelado",
+    };
+
+    exportToPDF({
+      title: activeTab === "receivable" ? "Contas a Receber" : "Contas a Pagar",
+      columns: ["Descrição", "Categoria", "Valor (R$)", "Vencimento", "Status"],
+      rows: filteredTransactions.map(t => [
+        t.description,
+        t.category,
+        Number(t.amount).toLocaleString("pt-BR"),
+        format(new Date(t.due_date), "dd/MM/yyyy", { locale: ptBR }),
+        statusLabels[t.status] || t.status,
+      ]),
+      summary: [
+        { label: "Total", value: `R$ ${summary.total.toLocaleString("pt-BR")}` },
+        { label: "Pago", value: `R$ ${summary.paid.toLocaleString("pt-BR")}` },
+        { label: "Pendente", value: `R$ ${summary.pending.toLocaleString("pt-BR")}` },
+      ],
+    });
+  };
 
   if (isLoading) {
     return (
@@ -109,16 +191,21 @@ export default function FinancialPage() {
             <h1 className="text-2xl font-bold text-foreground">Financeiro</h1>
             <p className="text-muted-foreground">Gerencie contas a pagar e receber</p>
           </div>
-          <Dialog open={isDialogOpen} onOpenChange={(open) => { setIsDialogOpen(open); if (!open) resetForm(); }}>
-            <DialogTrigger asChild>
-              <Button variant="hero">
-                <Plus className="w-4 h-4 mr-2" />
-                Nova Transação
-              </Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>{editingTransaction ? "Editar" : "Nova"} {activeTab === "receivable" ? "Conta a Receber" : "Conta a Pagar"}</DialogTitle>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={handleExport}>
+              <Download className="w-4 h-4 mr-2" />
+              Exportar PDF
+            </Button>
+            <Dialog open={isDialogOpen} onOpenChange={(open) => { setIsDialogOpen(open); if (!open) resetForm(); }}>
+              <DialogTrigger asChild>
+                <Button variant="hero">
+                  <Plus className="w-4 h-4 mr-2" />
+                  Nova Transação
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>{editingTransaction ? "Editar" : "Nova"} {activeTab === "receivable" ? "Conta a Receber" : "Conta a Pagar"}</DialogTitle>
               </DialogHeader>
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div className="grid grid-cols-2 gap-4">
@@ -166,8 +253,9 @@ export default function FinancialPage() {
                   <Button type="submit" disabled={createTransaction.isPending}>Salvar</Button>
                 </div>
               </form>
-            </DialogContent>
-          </Dialog>
+              </DialogContent>
+            </Dialog>
+          </div>
         </div>
 
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "receivable" | "payable")}>
@@ -186,11 +274,61 @@ export default function FinancialPage() {
             <Card><CardContent className="p-4 text-center"><p className="text-sm text-muted-foreground">Pendente</p><p className="text-2xl font-bold text-warning">R$ {summary.pending.toLocaleString("pt-BR")}</p></CardContent></Card>
           </div>
 
+          {/* Charts */}
+          <div className="grid lg:grid-cols-2 gap-6 mt-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Receitas vs Despesas (6 meses)</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ChartContainer config={chartConfig} className="h-[250px] w-full">
+                  <BarChart data={financialByMonth}>
+                    <XAxis dataKey="month" tickLine={false} axisLine={false} />
+                    <YAxis tickLine={false} axisLine={false} tickFormatter={(v) => `R$${v}`} />
+                    <ChartTooltip content={<ChartTooltipContent />} />
+                    <Bar dataKey="receitas" fill="hsl(var(--success))" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="despesas" fill="hsl(var(--destructive))" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ChartContainer>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">
+                  {activeTab === "receivable" ? "Receitas" : "Despesas"} por Categoria
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="h-[250px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={categoryBreakdown}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={50}
+                        outerRadius={80}
+                        paddingAngle={2}
+                        dataKey="value"
+                        label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                      >
+                        {categoryBreakdown.map((_, index) => (
+                          <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
+                        ))}
+                      </Pie>
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
           <TabsContent value={activeTab} className="space-y-4 mt-4">
-            {transactions.length === 0 ? (
+            {filteredTransactions.length === 0 ? (
               <Card><CardContent className="flex flex-col items-center justify-center py-12"><DollarSign className="w-12 h-12 text-muted-foreground mb-4" /><p className="text-muted-foreground">Nenhuma transação cadastrada.</p></CardContent></Card>
             ) : (
-              transactions.map((t) => {
+              filteredTransactions.map((t) => {
                 const status = statusConfig[t.status as keyof typeof statusConfig];
                 return (
                   <Card key={t.id}>
