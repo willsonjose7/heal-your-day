@@ -480,21 +480,21 @@ export default function DashboardHome() {
               <CardTitle className="text-lg font-semibold">Ações Rápidas</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              <Button variant="outline" className="w-full justify-start" onClick={() => navigate("/pacientes")}>
+              <Button variant="outline" className="w-full justify-start" onClick={() => navigate("/dashboard/pacientes")}>
                 <Users className="w-4 h-4 mr-3" />
                 Cadastrar Paciente
               </Button>
-              <Button variant="outline" className="w-full justify-start" onClick={() => navigate("/agenda")}>
+              <Button variant="outline" className="w-full justify-start" onClick={() => navigate("/dashboard/agenda")}>
                 <Calendar className="w-4 h-4 mr-3" />
                 Agendar Consulta
               </Button>
-              <Button variant="outline" className="w-full justify-start" onClick={() => navigate("/pacientes")}>
+              <Button variant="outline" className="w-full justify-start" onClick={() => navigate("/dashboard/prontuarios")}>
                 <Clock className="w-4 h-4 mr-3" />
-                Ver Pacientes
+                Novo Prontuário
               </Button>
-              <Button variant="outline" className="w-full justify-start" onClick={() => navigate("/agenda")}>
+              <Button variant="outline" className="w-full justify-start" onClick={() => navigate("/dashboard/financeiro")}>
                 <TrendingUp className="w-4 h-4 mr-3" />
-                Ver Agenda
+                Ver Financeiro
               </Button>
             </CardContent>
           </Card>
