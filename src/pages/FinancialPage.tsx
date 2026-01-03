@@ -1,5 +1,5 @@
-import { useState, useMemo } from "react";
-import { DollarSign, Plus, Trash2, Edit, TrendingUp, TrendingDown, Loader2, Download } from "lucide-react";
+import { useState, useMemo, useEffect } from "react";
+import { DollarSign, Plus, Trash2, Edit, TrendingUp, TrendingDown, Loader2, Download, CheckCircle2 } from "lucide-react";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
-import { useFinancialTransactions } from "@/hooks/useFinancialTransactions";
+import { useFinancialTransactions, FinancialTransaction } from "@/hooks/useFinancialTransactions";
 import { usePatients } from "@/hooks/usePatients";
 import { format, subMonths, startOfMonth, endOfMonth, eachMonthOfInterval } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -36,7 +36,7 @@ export default function FinancialPage() {
   const { transactions, isLoading, createTransaction, updateTransaction, deleteTransaction } = useFinancialTransactions();
   const { patients } = usePatients();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [editingTransaction, setEditingTransaction] = useState<string | null>(null);
+  const [editingTransaction, setEditingTransaction] = useState<FinancialTransaction | null>(null);
   const [formData, setFormData] = useState({
     type: activeTab as "receivable" | "payable",
     category: "",
@@ -45,13 +45,12 @@ export default function FinancialPage() {
     due_date: format(new Date(), "yyyy-MM-dd"),
     patient_id: "",
     notes: "",
+    status: "pending" as string,
+    payment_date: "",
+    payment_method: "",
   });
 
-  const filteredTransactions = useMemo(() => 
-    transactions.filter(t => t.type === activeTab),
-    [transactions, activeTab]
-  );
-
+  // Reset form when dialog closes or tab changes
   const resetForm = () => {
     setFormData({
       type: activeTab,
@@ -61,8 +60,39 @@ export default function FinancialPage() {
       due_date: format(new Date(), "yyyy-MM-dd"),
       patient_id: "",
       notes: "",
+      status: "pending",
+      payment_date: "",
+      payment_method: "",
     });
     setEditingTransaction(null);
+  };
+
+  // Populate form when editing
+  useEffect(() => {
+    if (editingTransaction) {
+      setFormData({
+        type: editingTransaction.type as "receivable" | "payable",
+        category: editingTransaction.category,
+        description: editingTransaction.description,
+        amount: String(editingTransaction.amount),
+        due_date: editingTransaction.due_date,
+        patient_id: editingTransaction.patient_id || "",
+        notes: editingTransaction.notes || "",
+        status: editingTransaction.status,
+        payment_date: editingTransaction.payment_date || "",
+        payment_method: editingTransaction.payment_method || "",
+      });
+    }
+  }, [editingTransaction]);
+
+  const filteredTransactions = useMemo(() => 
+    transactions.filter(t => t.type === activeTab),
+    [transactions, activeTab]
+  );
+
+  const handleEdit = (transaction: FinancialTransaction) => {
+    setEditingTransaction(transaction);
+    setIsDialogOpen(true);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -75,14 +105,14 @@ export default function FinancialPage() {
       due_date: formData.due_date,
       patient_id: formData.patient_id || null,
       appointment_id: null,
-      payment_date: null,
-      payment_method: null,
+      payment_date: formData.payment_date || null,
+      payment_method: formData.payment_method || null,
       notes: formData.notes || null,
-      status: "pending" as const,
+      status: formData.status as "pending" | "paid" | "overdue" | "cancelled",
     };
 
     if (editingTransaction) {
-      await updateTransaction.mutateAsync({ id: editingTransaction, ...data });
+      await updateTransaction.mutateAsync({ id: editingTransaction.id, ...data });
     } else {
       await createTransaction.mutateAsync(data);
     }
@@ -203,62 +233,98 @@ export default function FinancialPage() {
                   Nova Transação
                 </Button>
               </DialogTrigger>
-              <DialogContent>
+              <DialogContent className="max-w-lg">
                 <DialogHeader>
                   <DialogTitle>{editingTransaction ? "Editar" : "Nova"} {activeTab === "receivable" ? "Conta a Receber" : "Conta a Pagar"}</DialogTitle>
-              </DialogHeader>
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label>Categoria *</Label>
-                    <Select value={formData.category} onValueChange={(v) => setFormData({ ...formData, category: v })}>
-                      <SelectTrigger><SelectValue placeholder="Selecionar" /></SelectTrigger>
-                      <SelectContent>
-                        {categories[activeTab].map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
+                </DialogHeader>
+                <form onSubmit={handleSubmit} className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <Label>Categoria *</Label>
+                      <Select value={formData.category} onValueChange={(v) => setFormData({ ...formData, category: v })}>
+                        <SelectTrigger><SelectValue placeholder="Selecionar" /></SelectTrigger>
+                        <SelectContent>
+                          {categories[activeTab].map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label>Valor *</Label>
+                      <Input type="number" step="0.01" value={formData.amount} onChange={(e) => setFormData({ ...formData, amount: e.target.value })} required />
+                    </div>
                   </div>
                   <div>
-                    <Label>Valor *</Label>
-                    <Input type="number" step="0.01" value={formData.amount} onChange={(e) => setFormData({ ...formData, amount: e.target.value })} required />
+                    <Label>Descrição *</Label>
+                    <Input value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} required />
                   </div>
-                </div>
-                <div>
-                  <Label>Descrição *</Label>
-                  <Input value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} required />
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label>Vencimento *</Label>
-                    <Input type="date" value={formData.due_date} onChange={(e) => setFormData({ ...formData, due_date: e.target.value })} required />
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <Label>Vencimento *</Label>
+                      <Input type="date" value={formData.due_date} onChange={(e) => setFormData({ ...formData, due_date: e.target.value })} required />
+                    </div>
+                    <div>
+                      <Label>Status</Label>
+                      <Select value={formData.status} onValueChange={(v) => setFormData({ ...formData, status: v })}>
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="pending">Pendente</SelectItem>
+                          <SelectItem value="paid">Pago</SelectItem>
+                          <SelectItem value="overdue">Vencido</SelectItem>
+                          <SelectItem value="cancelled">Cancelado</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </div>
+                  {formData.status === "paid" && (
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <Label>Data de Pagamento</Label>
+                        <Input type="date" value={formData.payment_date} onChange={(e) => setFormData({ ...formData, payment_date: e.target.value })} />
+                      </div>
+                      <div>
+                        <Label>Método de Pagamento</Label>
+                        <Select value={formData.payment_method} onValueChange={(v) => setFormData({ ...formData, payment_method: v })}>
+                          <SelectTrigger><SelectValue placeholder="Selecionar" /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="dinheiro">Dinheiro</SelectItem>
+                            <SelectItem value="pix">PIX</SelectItem>
+                            <SelectItem value="cartao_credito">Cartão de Crédito</SelectItem>
+                            <SelectItem value="cartao_debito">Cartão de Débito</SelectItem>
+                            <SelectItem value="transferencia">Transferência</SelectItem>
+                            <SelectItem value="boleto">Boleto</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                  )}
                   {activeTab === "receivable" && (
                     <div>
                       <Label>Paciente</Label>
                       <Select value={formData.patient_id} onValueChange={(v) => setFormData({ ...formData, patient_id: v })}>
-                        <SelectTrigger><SelectValue placeholder="Selecionar" /></SelectTrigger>
+                        <SelectTrigger><SelectValue placeholder="Selecionar (opcional)" /></SelectTrigger>
                         <SelectContent>
                           {patients.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
                         </SelectContent>
                       </Select>
                     </div>
                   )}
-                </div>
-                <div>
-                  <Label>Observações</Label>
-                  <Textarea value={formData.notes} onChange={(e) => setFormData({ ...formData, notes: e.target.value })} />
-                </div>
-                <div className="flex justify-end gap-2">
-                  <Button type="button" variant="outline" onClick={() => { setIsDialogOpen(false); resetForm(); }}>Cancelar</Button>
-                  <Button type="submit" disabled={createTransaction.isPending}>Salvar</Button>
-                </div>
-              </form>
+                  <div>
+                    <Label>Observações</Label>
+                    <Textarea value={formData.notes} onChange={(e) => setFormData({ ...formData, notes: e.target.value })} />
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <Button type="button" variant="outline" onClick={() => { setIsDialogOpen(false); resetForm(); }}>Cancelar</Button>
+                    <Button type="submit" disabled={createTransaction.isPending || updateTransaction.isPending}>
+                      {editingTransaction ? "Atualizar" : "Salvar"}
+                    </Button>
+                  </div>
+                </form>
               </DialogContent>
             </Dialog>
           </div>
         </div>
 
-        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "receivable" | "payable")}>
+        <Tabs value={activeTab} onValueChange={(v) => { setActiveTab(v as "receivable" | "payable"); resetForm(); }}>
           <TabsList>
             <TabsTrigger value="receivable" className="flex items-center gap-2">
               <TrendingUp className="w-4 h-4" /> Contas a Receber
@@ -333,22 +399,31 @@ export default function FinancialPage() {
                 return (
                   <Card key={t.id}>
                     <CardContent className="p-4 flex items-center justify-between">
-                      <div>
+                      <div className="flex-1">
                         <p className="font-semibold">{t.description}</p>
                         <div className="flex items-center gap-2 text-sm text-muted-foreground">
                           <span>{t.category}</span>
                           <span>•</span>
                           <span>{format(new Date(t.due_date), "dd/MM/yyyy", { locale: ptBR })}</span>
                           {t.patient?.name && <><span>•</span><span>{t.patient.name}</span></>}
+                          {t.payment_method && <><span>•</span><span className="capitalize">{t.payment_method.replace("_", " ")}</span></>}
                         </div>
                       </div>
                       <div className="flex items-center gap-3">
                         <span className={`px-2 py-1 rounded-full text-xs font-medium ${status.className}`}>{status.label}</span>
                         <span className="text-lg font-bold">R$ {Number(t.amount).toLocaleString("pt-BR")}</span>
                         {t.status === "pending" && (
-                          <Button size="sm" variant="outline" onClick={() => handleMarkAsPaid(t.id)}>Pago</Button>
+                          <Button size="sm" variant="outline" onClick={() => handleMarkAsPaid(t.id)}>
+                            <CheckCircle2 className="w-4 h-4 mr-1" />
+                            Pago
+                          </Button>
                         )}
-                        <Button variant="ghost" size="icon" onClick={() => deleteTransaction.mutate(t.id)} className="text-destructive"><Trash2 className="w-4 h-4" /></Button>
+                        <Button variant="ghost" size="icon" onClick={() => handleEdit(t)}>
+                          <Edit className="w-4 h-4" />
+                        </Button>
+                        <Button variant="ghost" size="icon" onClick={() => deleteTransaction.mutate(t.id)} className="text-destructive">
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
                       </div>
                     </CardContent>
                   </Card>

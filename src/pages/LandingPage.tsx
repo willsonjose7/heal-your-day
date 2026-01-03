@@ -95,8 +95,8 @@ export default function LandingPage() {
                     <CheckCircle2 className="w-5 h-5 ml-1" />
                   </Link>
                 </Button>
-                <Button variant="outline" size="xl">
-                  Ver Demonstração
+                <Button variant="outline" size="xl" asChild>
+                  <Link to="/demo">Ver Demonstração</Link>
                 </Button>
               </div>
               <p className="text-sm text-muted-foreground mt-4">
