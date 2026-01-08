@@ -264,13 +264,13 @@ export default function MedicalRecordsPage() {
               className="pl-9"
             />
           </div>
-          <Select value={selectedPatient} onValueChange={setSelectedPatient}>
+          <Select value={selectedPatient || "all"} onValueChange={(value) => setSelectedPatient(value === "all" ? "" : value)}>
             <SelectTrigger className="w-full sm:w-[250px]">
               <SelectValue placeholder="Filtrar por paciente" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="">Todos os pacientes</SelectItem>
-              {patients.map((patient) => (
+              <SelectItem value="all">Todos os pacientes</SelectItem>
+              {patients.filter(p => p.id).map((patient) => (
                 <SelectItem key={patient.id} value={patient.id}>{patient.name}</SelectItem>
               ))}
             </SelectContent>
