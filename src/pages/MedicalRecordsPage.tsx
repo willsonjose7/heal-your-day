@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FileText, Plus, Trash2, Eye, Search, Loader2, Download } from "lucide-react";
+import { FileText, Plus, Trash2, Eye, Search, Loader2, Download, Pencil } from "lucide-react";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -8,22 +8,35 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { useMedicalRecords } from "@/hooks/useMedicalRecords";
+import { useMedicalRecords, MedicalRecord } from "@/hooks/useMedicalRecords";
 import { usePatients } from "@/hooks/usePatients";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { exportMedicalRecordToPDF, exportToPDF } from "@/lib/pdfExport";
+import { exportMedicalRecordToPDF } from "@/lib/pdfExport";
 
 export default function MedicalRecordsPage() {
   const [selectedPatient, setSelectedPatient] = useState<string>("");
   const [searchTerm, setSearchTerm] = useState("");
-  const { records, isLoading, createRecord, deleteRecord } = useMedicalRecords(selectedPatient || undefined);
+  const { records, isLoading, createRecord, updateRecord, deleteRecord } = useMedicalRecords(selectedPatient || undefined);
   const { patients } = usePatients();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [viewingRecord, setViewingRecord] = useState<typeof records[0] | null>(null);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [viewingRecord, setViewingRecord] = useState<MedicalRecord | null>(null);
+  const [editingRecord, setEditingRecord] = useState<MedicalRecord | null>(null);
   const [formData, setFormData] = useState({
     patient_id: "",
     record_date: format(new Date(), "yyyy-MM-dd"),
+    chief_complaint: "",
+    history: "",
+    physical_examination: "",
+    diagnosis: "",
+    treatment_plan: "",
+    prescription: "",
+    notes: "",
+  });
+  const [editFormData, setEditFormData] = useState({
+    patient_id: "",
+    record_date: "",
     chief_complaint: "",
     history: "",
     physical_examination: "",
@@ -62,6 +75,41 @@ export default function MedicalRecordsPage() {
     });
     setIsDialogOpen(false);
     resetForm();
+  };
+
+  const handleEditClick = (record: MedicalRecord) => {
+    setEditingRecord(record);
+    setEditFormData({
+      patient_id: record.patient_id,
+      record_date: record.record_date,
+      chief_complaint: record.chief_complaint || "",
+      history: record.history || "",
+      physical_examination: record.physical_examination || "",
+      diagnosis: record.diagnosis || "",
+      treatment_plan: record.treatment_plan || "",
+      prescription: record.prescription || "",
+      notes: record.notes || "",
+    });
+    setIsEditDialogOpen(true);
+  };
+
+  const handleEditSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingRecord) return;
+    await updateRecord.mutateAsync({
+      id: editingRecord.id,
+      patient_id: editFormData.patient_id,
+      record_date: editFormData.record_date,
+      chief_complaint: editFormData.chief_complaint || null,
+      history: editFormData.history || null,
+      physical_examination: editFormData.physical_examination || null,
+      diagnosis: editFormData.diagnosis || null,
+      treatment_plan: editFormData.treatment_plan || null,
+      prescription: editFormData.prescription || null,
+      notes: editFormData.notes || null,
+    });
+    setIsEditDialogOpen(false);
+    setEditingRecord(null);
   };
 
   const filteredRecords = records.filter((record) => {
@@ -344,6 +392,13 @@ export default function MedicalRecordsPage() {
                       <Button
                         variant="ghost"
                         size="icon"
+                        onClick={() => handleEditClick(record)}
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
                         onClick={() => deleteRecord.mutate(record.id)}
                         className="text-destructive hover:text-destructive"
                       >
@@ -356,6 +411,113 @@ export default function MedicalRecordsPage() {
             ))
           )}
         </div>
+
+        {/* Edit Dialog */}
+        <Dialog open={isEditDialogOpen} onOpenChange={(open) => { setIsEditDialogOpen(open); if (!open) setEditingRecord(null); }}>
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Editar Prontuário</DialogTitle>
+            </DialogHeader>
+            <form onSubmit={handleEditSubmit} className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="edit_patient_id">Paciente *</Label>
+                  <Select value={editFormData.patient_id} onValueChange={(value) => setEditFormData({ ...editFormData, patient_id: value })}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Selecionar paciente" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {patients.map((patient) => (
+                        <SelectItem key={patient.id} value={patient.id}>{patient.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label htmlFor="edit_record_date">Data *</Label>
+                  <Input
+                    id="edit_record_date"
+                    type="date"
+                    value={editFormData.record_date}
+                    onChange={(e) => setEditFormData({ ...editFormData, record_date: e.target.value })}
+                    required
+                  />
+                </div>
+              </div>
+              <div>
+                <Label htmlFor="edit_chief_complaint">Queixa Principal</Label>
+                <Textarea
+                  id="edit_chief_complaint"
+                  value={editFormData.chief_complaint}
+                  onChange={(e) => setEditFormData({ ...editFormData, chief_complaint: e.target.value })}
+                  rows={2}
+                />
+              </div>
+              <div>
+                <Label htmlFor="edit_history">Histórico</Label>
+                <Textarea
+                  id="edit_history"
+                  value={editFormData.history}
+                  onChange={(e) => setEditFormData({ ...editFormData, history: e.target.value })}
+                  rows={2}
+                />
+              </div>
+              <div>
+                <Label htmlFor="edit_physical_examination">Exame Físico</Label>
+                <Textarea
+                  id="edit_physical_examination"
+                  value={editFormData.physical_examination}
+                  onChange={(e) => setEditFormData({ ...editFormData, physical_examination: e.target.value })}
+                  rows={2}
+                />
+              </div>
+              <div>
+                <Label htmlFor="edit_diagnosis">Diagnóstico</Label>
+                <Textarea
+                  id="edit_diagnosis"
+                  value={editFormData.diagnosis}
+                  onChange={(e) => setEditFormData({ ...editFormData, diagnosis: e.target.value })}
+                  rows={2}
+                />
+              </div>
+              <div>
+                <Label htmlFor="edit_treatment_plan">Plano de Tratamento</Label>
+                <Textarea
+                  id="edit_treatment_plan"
+                  value={editFormData.treatment_plan}
+                  onChange={(e) => setEditFormData({ ...editFormData, treatment_plan: e.target.value })}
+                  rows={2}
+                />
+              </div>
+              <div>
+                <Label htmlFor="edit_prescription">Prescrição</Label>
+                <Textarea
+                  id="edit_prescription"
+                  value={editFormData.prescription}
+                  onChange={(e) => setEditFormData({ ...editFormData, prescription: e.target.value })}
+                  rows={2}
+                />
+              </div>
+              <div>
+                <Label htmlFor="edit_notes">Observações</Label>
+                <Textarea
+                  id="edit_notes"
+                  value={editFormData.notes}
+                  onChange={(e) => setEditFormData({ ...editFormData, notes: e.target.value })}
+                  rows={2}
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="outline" onClick={() => { setIsEditDialogOpen(false); setEditingRecord(null); }}>
+                  Cancelar
+                </Button>
+                <Button type="submit" disabled={updateRecord.isPending || !editFormData.patient_id}>
+                  Salvar Alterações
+                </Button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
       </div>
     </DashboardLayout>
   );
