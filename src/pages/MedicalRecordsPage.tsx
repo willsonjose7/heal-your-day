@@ -1,18 +1,22 @@
 import { useState } from "react";
 import { FileText, Plus, Trash2, Eye, Search, Loader2, Download, Pencil } from "lucide-react";
 import DashboardLayout from "@/components/DashboardLayout";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Separator } from "@/components/ui/separator";
 import { useMedicalRecords, MedicalRecord } from "@/hooks/useMedicalRecords";
 import { usePatients } from "@/hooks/usePatients";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { exportMedicalRecordToPDF } from "@/lib/pdfExport";
+import AttachmentsSection from "@/components/medical-records/AttachmentsSection";
+import HistorySection from "@/components/medical-records/HistorySection";
 
 export default function MedicalRecordsPage() {
   const [selectedPatient, setSelectedPatient] = useState<string>("");
@@ -316,7 +320,7 @@ export default function MedicalRecordsPage() {
                             <Eye className="w-4 h-4" />
                           </Button>
                         </DialogTrigger>
-                        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
                           <DialogHeader>
                             <DialogTitle className="flex items-center justify-between">
                               <span>Prontuário - {record.patient?.name}</span>
@@ -340,53 +344,66 @@ export default function MedicalRecordsPage() {
                               </Button>
                             </DialogTitle>
                           </DialogHeader>
-                          <div className="space-y-4">
-                            <p className="text-sm text-muted-foreground">
-                              Data: {format(new Date(record.record_date), "dd/MM/yyyy", { locale: ptBR })}
-                            </p>
-                            {record.chief_complaint && (
-                              <div>
-                                <Label className="font-semibold">Queixa Principal</Label>
-                                <p className="text-sm mt-1">{record.chief_complaint}</p>
-                              </div>
-                            )}
-                            {record.history && (
-                              <div>
-                                <Label className="font-semibold">Histórico</Label>
-                                <p className="text-sm mt-1">{record.history}</p>
-                              </div>
-                            )}
-                            {record.physical_examination && (
-                              <div>
-                                <Label className="font-semibold">Exame Físico</Label>
-                                <p className="text-sm mt-1">{record.physical_examination}</p>
-                              </div>
-                            )}
-                            {record.diagnosis && (
-                              <div>
-                                <Label className="font-semibold">Diagnóstico</Label>
-                                <p className="text-sm mt-1">{record.diagnosis}</p>
-                              </div>
-                            )}
-                            {record.treatment_plan && (
-                              <div>
-                                <Label className="font-semibold">Plano de Tratamento</Label>
-                                <p className="text-sm mt-1">{record.treatment_plan}</p>
-                              </div>
-                            )}
-                            {record.prescription && (
-                              <div>
-                                <Label className="font-semibold">Prescrição</Label>
-                                <p className="text-sm mt-1 whitespace-pre-wrap">{record.prescription}</p>
-                              </div>
-                            )}
-                            {record.notes && (
-                              <div>
-                                <Label className="font-semibold">Observações</Label>
-                                <p className="text-sm mt-1">{record.notes}</p>
-                              </div>
-                            )}
-                          </div>
+                          <Tabs defaultValue="details" className="w-full">
+                            <TabsList className="grid w-full grid-cols-3">
+                              <TabsTrigger value="details">Detalhes</TabsTrigger>
+                              <TabsTrigger value="attachments">Anexos</TabsTrigger>
+                              <TabsTrigger value="history">Histórico</TabsTrigger>
+                            </TabsList>
+                            <TabsContent value="details" className="space-y-4 mt-4">
+                              <p className="text-sm text-muted-foreground">
+                                Data: {format(new Date(record.record_date), "dd/MM/yyyy", { locale: ptBR })}
+                              </p>
+                              {record.chief_complaint && (
+                                <div>
+                                  <Label className="font-semibold">Queixa Principal</Label>
+                                  <p className="text-sm mt-1">{record.chief_complaint}</p>
+                                </div>
+                              )}
+                              {record.history && (
+                                <div>
+                                  <Label className="font-semibold">Histórico</Label>
+                                  <p className="text-sm mt-1">{record.history}</p>
+                                </div>
+                              )}
+                              {record.physical_examination && (
+                                <div>
+                                  <Label className="font-semibold">Exame Físico</Label>
+                                  <p className="text-sm mt-1">{record.physical_examination}</p>
+                                </div>
+                              )}
+                              {record.diagnosis && (
+                                <div>
+                                  <Label className="font-semibold">Diagnóstico</Label>
+                                  <p className="text-sm mt-1">{record.diagnosis}</p>
+                                </div>
+                              )}
+                              {record.treatment_plan && (
+                                <div>
+                                  <Label className="font-semibold">Plano de Tratamento</Label>
+                                  <p className="text-sm mt-1">{record.treatment_plan}</p>
+                                </div>
+                              )}
+                              {record.prescription && (
+                                <div>
+                                  <Label className="font-semibold">Prescrição</Label>
+                                  <p className="text-sm mt-1 whitespace-pre-wrap">{record.prescription}</p>
+                                </div>
+                              )}
+                              {record.notes && (
+                                <div>
+                                  <Label className="font-semibold">Observações</Label>
+                                  <p className="text-sm mt-1">{record.notes}</p>
+                                </div>
+                              )}
+                            </TabsContent>
+                            <TabsContent value="attachments" className="mt-4">
+                              <AttachmentsSection medicalRecordId={record.id} />
+                            </TabsContent>
+                            <TabsContent value="history" className="mt-4">
+                              <HistorySection medicalRecordId={record.id} />
+                            </TabsContent>
+                          </Tabs>
                         </DialogContent>
                       </Dialog>
                       <Button
