@@ -49,14 +49,25 @@ export function useMedicalRecordAttachments(medicalRecordId?: string) {
       
       // Upload file to storage
       const fileExt = file.name.split('.').pop();
-      const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
+      const sanitizedFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
+      const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}-${sanitizedFileName}`;
       const filePath = `${user.id}/${medicalRecordId}/${fileName}`;
       
-      const { error: uploadError } = await supabase.storage
-        .from("medical_attachments")
-        .upload(filePath, file);
+      console.log("Uploading to path:", filePath);
       
-      if (uploadError) throw uploadError;
+      const { data: uploadData, error: uploadError } = await supabase.storage
+        .from("medical_attachments")
+        .upload(filePath, file, {
+          cacheControl: '3600',
+          upsert: false
+        });
+      
+      if (uploadError) {
+        console.error("Storage upload error:", uploadError);
+        throw uploadError;
+      }
+      
+      console.log("Upload successful:", uploadData);
       
       // Save attachment record
       const { data, error } = await supabase
