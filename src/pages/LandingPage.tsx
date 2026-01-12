@@ -62,7 +62,7 @@ export default function LandingPage() {
           </nav>
           <div className="flex items-center gap-3">
             <Button variant="ghost" asChild>
-              <Link to="/login">Entrar</Link>
+              <Link to="/auth">Entrar</Link>
             </Button>
             <Button variant="hero" asChild>
               <Link to="/dashboard">Começar Grátis</Link>

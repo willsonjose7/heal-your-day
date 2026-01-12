@@ -37,6 +37,8 @@ export default function AttachmentsSection({ medicalRecordId }: AttachmentsSecti
       });
       setDescription("");
       if (fileInputRef.current) fileInputRef.current.value = "";
+    } catch (error) {
+      console.error("Upload failed:", error);
     } finally {
       setIsUploading(false);
     }
