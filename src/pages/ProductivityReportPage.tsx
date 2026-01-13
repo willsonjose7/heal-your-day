@@ -148,18 +148,26 @@ export default function ProductivityReportPage() {
   }, [filteredAppointments, professionalStats, professionals]);
 
   const handleExport = () => {
-    const tableData = professionalStats.map(stat => ({
-      profissional: stat.name,
-      especialidade: stat.specialty,
-      total: stat.totalAppointments,
-      realizadas: stat.completed,
-      taxa: `${stat.completionRate.toFixed(1)}%`,
-    }));
+    const columns = ["Profissional", "Especialidade", "Total", "Realizadas", "Canceladas", "Taxa"];
+    const rows = professionalStats.map(stat => [
+      stat.name,
+      stat.specialty,
+      stat.totalAppointments,
+      stat.completed,
+      stat.cancelled,
+      `${stat.completionRate.toFixed(1)}%`,
+    ]);
     
     exportToPDF({
       title: "Relatório de Produtividade",
-      data: tableData,
-      filename: `produtividade-${format(new Date(), "yyyy-MM-dd")}.pdf`,
+      subtitle: periodOptions.find(p => p.value === period)?.label,
+      columns,
+      rows,
+      summary: [
+        { label: "Total Consultas", value: totalStats.total },
+        { label: "Taxa Conclusão", value: `${totalStats.completionRate.toFixed(1)}%` },
+        { label: "Profissionais", value: professionals.filter(p => p.is_active).length },
+      ],
     });
   };
 
