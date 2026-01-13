@@ -10,7 +10,9 @@ import {
   Building2,
   LogOut,
   ChevronLeft,
-  Menu
+  Menu,
+  UserCog,
+  TrendingUp
 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
@@ -22,11 +24,13 @@ const menuItems = [
   { icon: LayoutDashboard, label: "Dashboard", path: "/dashboard" },
   { icon: Calendar, label: "Agenda", path: "/dashboard/agenda" },
   { icon: Users, label: "Pacientes", path: "/dashboard/pacientes" },
+  { icon: UserCog, label: "Profissionais", path: "/dashboard/profissionais" },
   { icon: FileText, label: "Prontuários", path: "/dashboard/prontuarios" },
   { icon: Bell, label: "Lembretes", path: "/dashboard/lembretes" },
   { icon: Building2, label: "Convênios", path: "/dashboard/convenios" },
   { icon: BarChart3, label: "Financeiro", path: "/dashboard/financeiro" },
   { icon: BarChart3, label: "Relatórios", path: "/dashboard/relatorios" },
+  { icon: TrendingUp, label: "Produtividade", path: "/dashboard/produtividade" },
   { icon: Settings, label: "Configurações", path: "/dashboard/configuracoes" },
 ];
 

@@ -77,9 +77,11 @@ export const useProfessionals = () => {
 
   const updateProfessional = useMutation({
     mutationFn: async ({ id, ...updates }: ProfessionalUpdate & { id: string }) => {
-      const updateData = updates.working_hours 
-        ? { ...updates, working_hours: updates.working_hours as unknown as Json }
-        : updates;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { working_hours, ...restUpdates } = updates;
+      const updateData = working_hours 
+        ? { ...restUpdates, working_hours: working_hours as unknown as Json }
+        : restUpdates;
       const { data, error } = await supabase
         .from("professionals")
         .update(updateData)

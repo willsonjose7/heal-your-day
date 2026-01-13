@@ -1,1 +1,4 @@
 project_id = "gnbyiomhedgffadhjjoz"
+
+[functions.send-email]
+verify_jwt = false
