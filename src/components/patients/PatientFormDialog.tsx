@@ -4,15 +4,28 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Patient, PatientInsert } from "@/hooks/usePatients";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Patient } from "@/hooks/usePatients";
+import { useHealthPlans } from "@/hooks/useHealthPlans";
 import { Loader2 } from "lucide-react";
 
 interface PatientFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   patient?: Patient | null;
-  onSubmit: (data: PatientInsert) => Promise<void>;
+  onSubmit: (data: Omit<Patient, "id" | "user_id" | "created_at" | "updated_at">) => Promise<void>;
   isLoading?: boolean;
+}
+
+interface PatientFormData {
+  name: string;
+  email: string | null;
+  phone: string | null;
+  birth_date: string | null;
+  cpf: string | null;
+  address: string | null;
+  notes: string | null;
+  health_plan_id: string | null;
 }
 
 const PatientFormDialog = ({
@@ -22,7 +35,8 @@ const PatientFormDialog = ({
   onSubmit,
   isLoading,
 }: PatientFormDialogProps) => {
-  const [formData, setFormData] = useState<PatientInsert>({
+  const { healthPlans } = useHealthPlans();
+  const [formData, setFormData] = useState<PatientFormData>({
     name: "",
     email: null,
     phone: null,
@@ -30,6 +44,7 @@ const PatientFormDialog = ({
     cpf: null,
     address: null,
     notes: null,
+    health_plan_id: null,
   });
 
   useEffect(() => {
@@ -42,6 +57,7 @@ const PatientFormDialog = ({
         cpf: patient.cpf,
         address: patient.address,
         notes: patient.notes,
+        health_plan_id: patient.health_plan_id || null,
       });
     } else {
       setFormData({
@@ -52,6 +68,7 @@ const PatientFormDialog = ({
         cpf: null,
         address: null,
         notes: null,
+        health_plan_id: null,
       });
     }
   }, [patient, open]);
@@ -62,17 +79,19 @@ const PatientFormDialog = ({
     onOpenChange(false);
   };
 
+  const activeHealthPlans = healthPlans.filter(hp => hp.is_active);
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[500px]">
+      <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
             {patient ? "Editar Paciente" : "Novo Paciente"}
           </DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div className="col-span-2 space-y-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="col-span-1 sm:col-span-2 space-y-2">
               <Label htmlFor="name">Nome completo *</Label>
               <Input
                 id="name"
@@ -125,7 +144,28 @@ const PatientFormDialog = ({
               />
             </div>
 
-            <div className="col-span-2 space-y-2">
+            <div className="col-span-1 sm:col-span-2 space-y-2">
+              <Label htmlFor="health_plan">Convênio</Label>
+              <Select
+                value={formData.health_plan_id || "none"}
+                onValueChange={(value) => setFormData({ ...formData, health_plan_id: value === "none" ? null : value })}
+                disabled={isLoading}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Selecione um convênio (opcional)" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Particular / Sem convênio</SelectItem>
+                  {activeHealthPlans.map((plan) => (
+                    <SelectItem key={plan.id} value={plan.id}>
+                      {plan.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="col-span-1 sm:col-span-2 space-y-2">
               <Label htmlFor="address">Endereço</Label>
               <Input
                 id="address"
@@ -135,7 +175,7 @@ const PatientFormDialog = ({
               />
             </div>
 
-            <div className="col-span-2 space-y-2">
+            <div className="col-span-1 sm:col-span-2 space-y-2">
               <Label htmlFor="notes">Observações</Label>
               <Textarea
                 id="notes"
@@ -147,7 +187,7 @@ const PatientFormDialog = ({
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 pt-4">
+          <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-4">
             <Button
               type="button"
               variant="outline"

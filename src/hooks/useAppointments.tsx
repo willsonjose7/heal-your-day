@@ -8,6 +8,7 @@ export interface Appointment {
   id: string;
   user_id: string;
   patient_id: string;
+  professional_id: string | null;
   appointment_date: string;
   appointment_time: string;
   duration_minutes: number;
