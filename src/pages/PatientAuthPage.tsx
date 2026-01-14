@@ -253,13 +253,6 @@ export default function PatientAuthPage() {
             </Tabs>
           </CardContent>
         </Card>
-
-        <p className="text-center text-sm text-muted-foreground mt-6">
-          É profissional da clínica?{" "}
-          <Link to="/auth" className="text-primary hover:underline">
-            Acesse aqui
-          </Link>
-        </p>
       </div>
     </div>
   );
