@@ -310,7 +310,7 @@ export default function DashboardHome() {
             <h1 className="text-2xl font-bold text-foreground">Dashboard</h1>
             <p className="text-muted-foreground">Visão geral da sua clínica hoje</p>
           </div>
-          <Button variant="hero" onClick={() => navigate("/agenda")}>
+          <Button variant="hero" onClick={() => navigate("/dashboard/agenda")}>
             <Calendar className="w-4 h-4 mr-2" />
             Novo Agendamento
           </Button>
