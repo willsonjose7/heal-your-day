@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, Plus, Clock, Loader2, Pencil, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Clock, Loader2, Pencil, Trash2, User } from "lucide-react";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { useAppointments, Appointment, AppointmentInsert } from "@/hooks/useAppointments";
 import { usePatients } from "@/hooks/usePatients";
+import { useProfessionals } from "@/hooks/useProfessionals";
 import AppointmentFormDialog from "@/components/appointments/AppointmentFormDialog";
 import { format, parseISO, isSameDay } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -52,6 +53,7 @@ export default function AgendaPage() {
 
   const { appointments, isLoading, createAppointment, updateAppointment, deleteAppointment: deleteAppointmentMutation } = useAppointments();
   const { patients } = usePatients();
+  const { professionals } = useProfessionals();
 
   const getDaysInMonth = (date: Date) => {
     const year = date.getFullYear();
@@ -135,6 +137,12 @@ export default function AgendaPage() {
     });
   };
 
+  const getProfessionalName = (professionalId: string | null) => {
+    if (!professionalId) return null;
+    const professional = professionals.find(p => p.id === professionalId);
+    return professional?.name;
+  };
+
   if (isLoading) {
     return (
       <DashboardLayout>
@@ -147,20 +155,20 @@ export default function AgendaPage() {
 
   return (
     <DashboardLayout>
-      <div className="space-y-6">
+      <div className="space-y-4 sm:space-y-6">
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-foreground">Agenda</h1>
-            <p className="text-muted-foreground">Gerencie os agendamentos da clínica</p>
+            <h1 className="text-xl sm:text-2xl font-bold text-foreground">Agenda</h1>
+            <p className="text-sm sm:text-base text-muted-foreground">Gerencie os agendamentos da clínica</p>
           </div>
-          <Button variant="hero" onClick={() => handleNewAppointment()}>
+          <Button variant="hero" onClick={() => handleNewAppointment()} className="w-full sm:w-auto">
             <Plus className="w-4 h-4 mr-2" />
             Novo Agendamento
           </Button>
         </div>
 
-        <div className="grid lg:grid-cols-3 gap-6">
+        <div className="grid lg:grid-cols-3 gap-4 sm:gap-6">
           {/* Calendar */}
           <Card className="border border-border">
             <CardHeader className="pb-2">
@@ -168,7 +176,7 @@ export default function AgendaPage() {
                 <Button variant="ghost" size="icon" onClick={() => navigateMonth(-1)}>
                   <ChevronLeft className="w-5 h-5" />
                 </Button>
-                <CardTitle className="text-lg font-semibold">
+                <CardTitle className="text-base sm:text-lg font-semibold">
                   {months[currentDate.getMonth()]} {currentDate.getFullYear()}
                 </CardTitle>
                 <Button variant="ghost" size="icon" onClick={() => navigateMonth(1)}>
@@ -211,20 +219,21 @@ export default function AgendaPage() {
           {/* Day Schedule */}
           <Card className="lg:col-span-2 border border-border">
             <CardHeader className="pb-3">
-              <CardTitle className="text-lg font-semibold">
+              <CardTitle className="text-base sm:text-lg font-semibold">
                 {format(selectedDate, "d 'de' MMMM 'de' yyyy", { locale: ptBR })}
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="space-y-2 max-h-[500px] overflow-y-auto pr-2">
+              <div className="space-y-2 max-h-[400px] sm:max-h-[500px] overflow-y-auto pr-2">
                 {timeSlots.map((time) => {
                   const appointment = getAppointmentForTime(time);
+                  const professionalName = appointment ? getProfessionalName(appointment.professional_id) : null;
                   
                   return (
                     <div 
                       key={time}
                       className={cn(
-                        "flex items-center gap-4 p-3 rounded-xl transition-all group",
+                        "flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 p-3 rounded-xl transition-all group",
                         appointment 
                           ? "bg-secondary/50 hover:bg-secondary" 
                           : "hover:bg-muted/50 border border-dashed border-border"
@@ -237,18 +246,24 @@ export default function AgendaPage() {
                       
                       {appointment ? (
                         <>
-                          <div className="flex-1 flex items-center gap-3">
-                            <div className={cn("w-1 h-10 rounded-full", statusColors[appointment.status])} />
-                            <div>
-                              <p className="font-medium text-foreground">
+                          <div className="flex-1 flex items-start sm:items-center gap-3">
+                            <div className={cn("w-1 h-10 rounded-full flex-shrink-0", statusColors[appointment.status])} />
+                            <div className="min-w-0 flex-1">
+                              <p className="font-medium text-foreground truncate">
                                 {appointment.patient?.name || "Paciente"}
                               </p>
                               <p className="text-sm text-muted-foreground">
                                 {appointment.type} • {statusLabels[appointment.status]}
                               </p>
+                              {professionalName && (
+                                <p className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
+                                  <User className="w-3 h-3" />
+                                  {professionalName}
+                                </p>
+                              )}
                             </div>
                           </div>
-                          <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <div className="flex gap-1 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                             <Button variant="ghost" size="icon" onClick={() => handleEdit(appointment)}>
                               <Pencil className="w-4 h-4" />
                             </Button>
@@ -290,6 +305,7 @@ export default function AgendaPage() {
         }}
         appointment={editingAppointment}
         patients={patients}
+        professionals={professionals}
         defaultDate={format(selectedDate, "yyyy-MM-dd")}
         defaultTime={prefillTime || ""}
         onSubmit={handleSubmit}
@@ -297,16 +313,16 @@ export default function AgendaPage() {
       />
 
       <AlertDialog open={!!deleteAppointment} onOpenChange={() => setDeleteAppointment(null)}>
-        <AlertDialogContent>
+        <AlertDialogContent className="max-w-[90vw] sm:max-w-lg">
           <AlertDialogHeader>
             <AlertDialogTitle>Confirmar exclusão</AlertDialogTitle>
             <AlertDialogDescription>
               Tem certeza que deseja excluir esta consulta? Esta ação não pode ser desfeita.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+          <AlertDialogFooter className="flex-col sm:flex-row gap-2">
+            <AlertDialogCancel className="w-full sm:w-auto">Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} className="w-full sm:w-auto bg-destructive text-destructive-foreground hover:bg-destructive/90">
               Excluir
             </AlertDialogAction>
           </AlertDialogFooter>

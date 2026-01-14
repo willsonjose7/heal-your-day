@@ -420,6 +420,7 @@ export type Database = {
           cpf: string | null
           created_at: string
           email: string | null
+          health_plan_id: string | null
           id: string
           name: string
           notes: string | null
@@ -433,6 +434,7 @@ export type Database = {
           cpf?: string | null
           created_at?: string
           email?: string | null
+          health_plan_id?: string | null
           id?: string
           name: string
           notes?: string | null
@@ -446,6 +448,7 @@ export type Database = {
           cpf?: string | null
           created_at?: string
           email?: string | null
+          health_plan_id?: string | null
           id?: string
           name?: string
           notes?: string | null
@@ -453,7 +456,15 @@ export type Database = {
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "patients_health_plan_id_fkey"
+            columns: ["health_plan_id"]
+            isOneToOne: false
+            referencedRelation: "health_plans"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       professionals: {
         Row: {

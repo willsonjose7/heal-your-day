@@ -13,6 +13,7 @@ export interface Patient {
   cpf: string | null;
   address: string | null;
   notes: string | null;
+  health_plan_id: string | null;
   created_at: string;
   updated_at: string;
 }
