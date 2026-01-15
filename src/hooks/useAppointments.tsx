@@ -15,6 +15,8 @@ export interface Appointment {
   type: string;
   status: string;
   notes: string | null;
+  room: string | null;
+  service_value: number | null;
   created_at: string;
   updated_at: string;
   patient?: Patient;

@@ -16,6 +16,7 @@ export interface Patient {
   health_plan_id: string | null;
   created_at: string;
   updated_at: string;
+  health_plan?: { id: string; name: string } | null;
 }
 
 export type PatientInsert = Omit<Patient, "id" | "user_id" | "created_at" | "updated_at">;
@@ -31,7 +32,7 @@ export const usePatients = () => {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("patients")
-        .select("*")
+        .select("*, health_plan:health_plans(id, name)")
         .order("name", { ascending: true });
 
       if (error) throw error;

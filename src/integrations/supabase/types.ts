@@ -24,6 +24,8 @@ export type Database = {
           notes: string | null
           patient_id: string
           professional_id: string | null
+          room: string | null
+          service_value: number | null
           status: string
           type: string
           updated_at: string
@@ -38,6 +40,8 @@ export type Database = {
           notes?: string | null
           patient_id: string
           professional_id?: string | null
+          room?: string | null
+          service_value?: number | null
           status?: string
           type: string
           updated_at?: string
@@ -52,6 +56,8 @@ export type Database = {
           notes?: string | null
           patient_id?: string
           professional_id?: string | null
+          room?: string | null
+          service_value?: number | null
           status?: string
           type?: string
           updated_at?: string
