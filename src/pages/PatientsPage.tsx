@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Search, Plus, Phone, Mail, Calendar, MoreHorizontal, User, Pencil, Trash2, Loader2 } from "lucide-react";
+import { Search, Plus, Phone, Mail, Calendar, MoreHorizontal, User, Pencil, Trash2, Loader2, Shield } from "lucide-react";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import { usePatients, Patient, PatientInsert } from "@/hooks/usePatients";
 import { useAppointments } from "@/hooks/useAppointments";
 import PatientFormDialog from "@/components/patients/PatientFormDialog";
@@ -202,14 +203,20 @@ export default function PatientsPage() {
                     
                     {/* Info */}
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <p className="font-semibold text-foreground truncate">{patient.name}</p>
+                        {patient.health_plan && (
+                          <Badge variant="secondary" className="flex items-center gap-1 text-xs">
+                            <Shield className="w-3 h-3" />
+                            {patient.health_plan.name}
+                          </Badge>
+                        )}
                       </div>
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1 text-sm text-muted-foreground">
                         {patient.email && (
                           <span className="flex items-center gap-1">
                             <Mail className="w-3.5 h-3.5" />
-                            {patient.email}
+                            <span className="truncate max-w-[150px] sm:max-w-none">{patient.email}</span>
                           </span>
                         )}
                         {patient.phone && (

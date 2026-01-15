@@ -60,11 +60,14 @@ export default function LandingPage() {
             <a href="#benefits" className="text-muted-foreground hover:text-foreground transition-colors">Benefícios</a>
             <a href="#pricing" className="text-muted-foreground hover:text-foreground transition-colors">Preços</a>
           </nav>
-          <div className="flex items-center gap-3">
-            <Button variant="ghost" asChild>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <Button variant="ghost" size="sm" asChild className="text-xs sm:text-sm">
+              <Link to="/patient-portal">Portal Paciente</Link>
+            </Button>
+            <Button variant="ghost" size="sm" asChild className="text-xs sm:text-sm">
               <Link to="/auth">Entrar</Link>
             </Button>
-            <Button variant="hero" asChild>
+            <Button variant="hero" size="sm" asChild className="hidden sm:inline-flex">
               <Link to="/dashboard">Começar Grátis</Link>
             </Button>
           </div>

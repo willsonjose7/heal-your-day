@@ -11,12 +11,23 @@ import { Professional } from "@/hooks/useProfessionals";
 import { Loader2, AlertCircle } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
+const roomOptions = [
+  "Sala 1",
+  "Sala 2",
+  "Sala 3",
+  "Sala 4",
+  "Sala 5",
+  "Consultório 1",
+  "Consultório 2",
+];
+
 interface AppointmentFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   appointment?: Appointment | null;
   patients: Patient[];
   professionals: Professional[];
+  existingAppointments: Appointment[];
   onSubmit: (data: AppointmentInsert) => Promise<void>;
   defaultDate?: string;
   defaultTime?: string;
@@ -63,12 +74,13 @@ const AppointmentFormDialog = ({
   appointment,
   patients,
   professionals,
+  existingAppointments,
   onSubmit,
   defaultDate,
   defaultTime,
   isLoading,
 }: AppointmentFormDialogProps) => {
-  const [formData, setFormData] = useState<AppointmentInsert & { professional_id?: string | null }>({
+  const [formData, setFormData] = useState<AppointmentInsert & { professional_id?: string | null; room?: string | null; service_value?: number | null }>({
     patient_id: "",
     appointment_date: "",
     appointment_time: "",
@@ -77,6 +89,8 @@ const AppointmentFormDialog = ({
     status: "scheduled",
     notes: null,
     professional_id: null,
+    room: null,
+    service_value: null,
   });
 
   const [availabilityError, setAvailabilityError] = useState<string | null>(null);
@@ -92,6 +106,8 @@ const AppointmentFormDialog = ({
         status: appointment.status,
         notes: appointment.notes,
         professional_id: appointment.professional_id || null,
+        room: appointment.room || null,
+        service_value: appointment.service_value || null,
       });
     } else {
       setFormData({
@@ -103,12 +119,14 @@ const AppointmentFormDialog = ({
         status: "scheduled",
         notes: null,
         professional_id: null,
+        room: null,
+        service_value: null,
       });
     }
     setAvailabilityError(null);
   }, [appointment, open, defaultDate, defaultTime]);
 
-  // Check professional availability
+  // Check professional availability (working hours and existing appointments)
   const checkAvailability = useMemo(() => {
     if (!formData.professional_id || !formData.appointment_date || !formData.appointment_time) {
       return { available: true, message: null };
@@ -144,8 +162,26 @@ const AppointmentFormDialog = ({
       };
     }
 
+    // Check for conflicting appointments (same professional, same date/time)
+    const conflictingAppointment = existingAppointments.find(apt => {
+      if (appointment && apt.id === appointment.id) return false; // Skip current appointment when editing
+      return (
+        apt.professional_id === formData.professional_id &&
+        apt.appointment_date === formData.appointment_date &&
+        apt.appointment_time.slice(0, 5) === formData.appointment_time.slice(0, 5) &&
+        apt.status !== "cancelled"
+      );
+    });
+
+    if (conflictingAppointment) {
+      return {
+        available: false,
+        message: `${professional.name} já possui agendamento neste horário.`
+      };
+    }
+
     return { available: true, message: null };
-  }, [formData.professional_id, formData.appointment_date, formData.appointment_time, professionals]);
+  }, [formData.professional_id, formData.appointment_date, formData.appointment_time, professionals, existingAppointments, appointment]);
 
   useEffect(() => {
     setAvailabilityError(checkAvailability.message);
@@ -279,7 +315,7 @@ const AppointmentFormDialog = ({
               />
             </div>
 
-            <div className="col-span-1 sm:col-span-2 space-y-2">
+            <div className="space-y-2">
               <Label htmlFor="status">Status</Label>
               <Select
                 value={formData.status}
@@ -297,6 +333,41 @@ const AppointmentFormDialog = ({
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="room">Sala</Label>
+              <Select
+                value={formData.room || "none"}
+                onValueChange={(value) => setFormData({ ...formData, room: value === "none" ? null : value })}
+                disabled={isLoading}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Selecione uma sala" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Nenhuma sala</SelectItem>
+                  {roomOptions.map((room) => (
+                    <SelectItem key={room} value={room}>
+                      {room}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="col-span-1 sm:col-span-2 space-y-2">
+              <Label htmlFor="service_value">Valor do Atendimento (R$)</Label>
+              <Input
+                id="service_value"
+                type="number"
+                min={0}
+                step={0.01}
+                placeholder="0,00"
+                value={formData.service_value ?? ""}
+                onChange={(e) => setFormData({ ...formData, service_value: e.target.value ? parseFloat(e.target.value) : null })}
+                disabled={isLoading}
+              />
             </div>
 
             <div className="col-span-1 sm:col-span-2 space-y-2">

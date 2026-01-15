@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, Plus, Clock, Loader2, Pencil, Trash2, User } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Clock, Loader2, Pencil, Trash2, User, Filter, DoorOpen, DollarSign } from "lucide-react";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { useAppointments, Appointment, AppointmentInsert } from "@/hooks/useAppointments";
 import { usePatients } from "@/hooks/usePatients";
 import { useProfessionals } from "@/hooks/useProfessionals";
+import { useFinancialTransactions } from "@/hooks/useFinancialTransactions";
 import AppointmentFormDialog from "@/components/appointments/AppointmentFormDialog";
 import { format, parseISO, isSameDay } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -20,6 +21,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const daysOfWeek = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const months = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
@@ -50,10 +52,12 @@ export default function AgendaPage() {
   const [editingAppointment, setEditingAppointment] = useState<Appointment | null>(null);
   const [deleteAppointment, setDeleteAppointment] = useState<Appointment | null>(null);
   const [prefillTime, setPrefillTime] = useState<string | null>(null);
+  const [filterProfessional, setFilterProfessional] = useState<string>("all");
 
   const { appointments, isLoading, createAppointment, updateAppointment, deleteAppointment: deleteAppointmentMutation } = useAppointments();
   const { patients } = usePatients();
   const { professionals } = useProfessionals();
+  const { createTransaction } = useFinancialTransactions();
 
   const getDaysInMonth = (date: Date) => {
     const year = date.getFullYear();
@@ -95,15 +99,59 @@ export default function AgendaPage() {
     return appointments.some(apt => isSameDay(parseISO(apt.appointment_date), checkDate));
   };
 
-  const selectedDayAppointments = appointments.filter((apt) =>
+  const filteredAppointments = appointments.filter((apt) => {
+    if (filterProfessional !== "all" && apt.professional_id !== filterProfessional) {
+      return false;
+    }
+    return true;
+  });
+
+  const selectedDayAppointments = filteredAppointments.filter((apt) =>
     isSameDay(parseISO(apt.appointment_date), selectedDate)
   );
 
   const handleSubmit = async (data: AppointmentInsert) => {
+    let result: Appointment | undefined;
     if (editingAppointment) {
-      await updateAppointment.mutateAsync({ id: editingAppointment.id, ...data });
+      result = await updateAppointment.mutateAsync({ id: editingAppointment.id, ...data });
+      
+      // If status changed to 'completed' and has service_value, create financial transaction
+      if (data.status === "completed" && editingAppointment.status !== "completed" && data.service_value) {
+        const patient = patients.find(p => p.id === data.patient_id);
+        await createTransaction.mutateAsync({
+          type: "receivable" as const,
+          category: "Consulta",
+          description: `Atendimento - ${patient?.name || "Paciente"}`,
+          amount: data.service_value,
+          due_date: data.appointment_date,
+          status: "pending" as const,
+          patient_id: data.patient_id,
+          appointment_id: editingAppointment.id,
+          payment_date: null,
+          payment_method: null,
+          notes: null,
+        });
+      }
     } else {
-      await createAppointment.mutateAsync(data);
+      result = await createAppointment.mutateAsync(data);
+      
+      // If created with status 'completed' and has service_value, create financial transaction
+      if (data.status === "completed" && data.service_value && result) {
+        const patient = patients.find(p => p.id === data.patient_id);
+        await createTransaction.mutateAsync({
+          type: "receivable" as const,
+          category: "Consulta",
+          description: `Atendimento - ${patient?.name || "Paciente"}`,
+          amount: data.service_value,
+          due_date: data.appointment_date,
+          status: "pending" as const,
+          patient_id: data.patient_id,
+          appointment_id: result.id,
+          payment_date: null,
+          payment_method: null,
+          notes: null,
+        });
+      }
     }
     setEditingAppointment(null);
     setPrefillTime(null);
@@ -162,10 +210,26 @@ export default function AgendaPage() {
             <h1 className="text-xl sm:text-2xl font-bold text-foreground">Agenda</h1>
             <p className="text-sm sm:text-base text-muted-foreground">Gerencie os agendamentos da clínica</p>
           </div>
-          <Button variant="hero" onClick={() => handleNewAppointment()} className="w-full sm:w-auto">
-            <Plus className="w-4 h-4 mr-2" />
-            Novo Agendamento
-          </Button>
+          <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
+            <Select value={filterProfessional} onValueChange={setFilterProfessional}>
+              <SelectTrigger className="w-full sm:w-[200px]">
+                <Filter className="w-4 h-4 mr-2" />
+                <SelectValue placeholder="Filtrar profissional" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos os profissionais</SelectItem>
+                {professionals.filter(p => p.is_active).map((prof) => (
+                  <SelectItem key={prof.id} value={prof.id}>
+                    {prof.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button variant="hero" onClick={() => handleNewAppointment()} className="w-full sm:w-auto">
+              <Plus className="w-4 h-4 mr-2" />
+              Novo Agendamento
+            </Button>
+          </div>
         </div>
 
         <div className="grid lg:grid-cols-3 gap-4 sm:gap-6">
@@ -255,12 +319,26 @@ export default function AgendaPage() {
                               <p className="text-sm text-muted-foreground">
                                 {appointment.type} • {statusLabels[appointment.status]}
                               </p>
-                              {professionalName && (
-                                <p className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
-                                  <User className="w-3 h-3" />
-                                  {professionalName}
-                                </p>
-                              )}
+                              <div className="flex flex-wrap items-center gap-2 mt-1">
+                                {professionalName && (
+                                  <span className="text-xs text-muted-foreground flex items-center gap-1">
+                                    <User className="w-3 h-3" />
+                                    {professionalName}
+                                  </span>
+                                )}
+                                {appointment.room && (
+                                  <span className="text-xs text-muted-foreground flex items-center gap-1">
+                                    <DoorOpen className="w-3 h-3" />
+                                    {appointment.room}
+                                  </span>
+                                )}
+                                {appointment.service_value && (
+                                  <span className="text-xs text-success flex items-center gap-1">
+                                    <DollarSign className="w-3 h-3" />
+                                    R$ {appointment.service_value.toFixed(2)}
+                                  </span>
+                                )}
+                              </div>
                             </div>
                           </div>
                           <div className="flex gap-1 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
@@ -306,6 +384,7 @@ export default function AgendaPage() {
         appointment={editingAppointment}
         patients={patients}
         professionals={professionals}
+        existingAppointments={appointments}
         defaultDate={format(selectedDate, "yyyy-MM-dd")}
         defaultTime={prefillTime || ""}
         onSubmit={handleSubmit}
