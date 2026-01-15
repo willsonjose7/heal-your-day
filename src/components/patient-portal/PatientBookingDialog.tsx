@@ -51,7 +51,7 @@ export default function PatientBookingDialog({
 }: PatientBookingDialogProps) {
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
-  const [professionals, setProfessionals] = useState<Professional[]>([]);
+  const [professionals, setProfessionals] = useState<Professionals[]>([]);
   const [formData, setFormData] = useState({
     professional_id: "",
     appointment_date: format(addDays(new Date(), 1), "yyyy-MM-dd"),
