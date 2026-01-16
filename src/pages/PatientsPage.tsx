@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Search, Plus, Phone, Mail, Calendar, MoreHorizontal, User, Pencil, Trash2, Loader2, Shield } from "lucide-react";
+import { Search, Plus, Phone, Mail, Calendar, MoreHorizontal, User, Pencil, Trash2, Loader2, Shield, History } from "lucide-react";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { usePatients, Patient, PatientInsert } from "@/hooks/usePatients";
 import { useAppointments } from "@/hooks/useAppointments";
 import PatientFormDialog from "@/components/patients/PatientFormDialog";
+import PatientHistoryDialog from "@/components/patients/PatientHistoryDialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -49,6 +50,7 @@ export default function PatientsPage() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingPatient, setEditingPatient] = useState<Patient | null>(null);
   const [deletePatient, setDeletePatient] = useState<Patient | null>(null);
+  const [historyPatient, setHistoryPatient] = useState<{ id: string; name: string } | null>(null);
   
   const { patients, isLoading, createPatient, updatePatient, deletePatient: deletePatientMutation } = usePatients();
   const { appointments } = useAppointments();
@@ -254,6 +256,10 @@ export default function PatientsPage() {
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => setHistoryPatient({ id: patient.id, name: patient.name })}>
+                          <History className="w-4 h-4 mr-2" />
+                          Histórico
+                        </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => handleEdit(patient)}>
                           <Pencil className="w-4 h-4 mr-2" />
                           Editar
@@ -300,6 +306,12 @@ export default function PatientsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <PatientHistoryDialog
+        open={!!historyPatient}
+        onOpenChange={() => setHistoryPatient(null)}
+        patient={historyPatient}
+      />
     </DashboardLayout>
   );
 }
