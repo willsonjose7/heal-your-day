@@ -12,7 +12,8 @@ import {
   ChevronLeft,
   Menu,
   UserCog,
-  TrendingUp
+  TrendingUp,
+  ClipboardList
 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
@@ -26,6 +27,7 @@ const menuItems = [
   { icon: Users, label: "Pacientes", path: "/dashboard/pacientes" },
   { icon: UserCog, label: "Profissionais", path: "/dashboard/profissionais" },
   { icon: FileText, label: "Prontuários", path: "/dashboard/prontuarios" },
+  { icon: ClipboardList, label: "Tipos de Atendimento", path: "/dashboard/tipos-atendimento" },
   { icon: Bell, label: "Lembretes", path: "/dashboard/lembretes" },
   { icon: Building2, label: "Convênios", path: "/dashboard/convenios" },
   { icon: BarChart3, label: "Financeiro", path: "/dashboard/financeiro" },
