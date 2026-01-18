@@ -25,6 +25,7 @@ import ProductivityReportPage from "./pages/ProductivityReportPage";
 import PatientAuthPage from "./pages/PatientAuthPage";
 import PatientPortalPage from "./pages/PatientPortalPage";
 import AppointmentTypesPage from "./pages/AppointmentTypesPage";
+import AppointmentHistoryPage from "./pages/AppointmentHistoryPage";
 
 const queryClient = new QueryClient();
 
@@ -51,6 +52,7 @@ const App = () => (
             <Route path="/dashboard/produtividade" element={<ProtectedRoute><ProductivityReportPage /></ProtectedRoute>} />
             <Route path="/dashboard/prontuarios" element={<ProtectedRoute><MedicalRecordsPage /></ProtectedRoute>} />
             <Route path="/dashboard/tipos-atendimento" element={<ProtectedRoute><AppointmentTypesPage /></ProtectedRoute>} />
+            <Route path="/dashboard/historico-atendimentos" element={<ProtectedRoute><AppointmentHistoryPage /></ProtectedRoute>} />
             <Route path="/dashboard/configuracoes" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
             <Route path="/dashboard/perfil" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
             <Route path="/dashboard/financeiro" element={<ProtectedRoute><FinancialPage /></ProtectedRoute>} />
