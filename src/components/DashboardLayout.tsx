@@ -13,7 +13,8 @@ import {
   Menu,
   UserCog,
   TrendingUp,
-  ClipboardList
+  ClipboardList,
+  History
 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
@@ -28,6 +29,7 @@ const menuItems = [
   { icon: UserCog, label: "Profissionais", path: "/dashboard/profissionais" },
   { icon: FileText, label: "Prontuários", path: "/dashboard/prontuarios" },
   { icon: ClipboardList, label: "Tipos de Atendimento", path: "/dashboard/tipos-atendimento" },
+  { icon: History, label: "Histórico Atendimentos", path: "/dashboard/historico-atendimentos" },
   { icon: Bell, label: "Lembretes", path: "/dashboard/lembretes" },
   { icon: Building2, label: "Convênios", path: "/dashboard/convenios" },
   { icon: BarChart3, label: "Financeiro", path: "/dashboard/financeiro" },

@@ -62,13 +62,13 @@ export default function LandingPage() {
           </nav>
           <div className="flex items-center gap-2 sm:gap-3">
             <Button variant="ghost" size="sm" asChild className="text-xs sm:text-sm">
-              <Link to="/patient-portal">Portal Paciente</Link>
+              <Link to="/portal/auth">Portal Paciente</Link>
             </Button>
             <Button variant="ghost" size="sm" asChild className="text-xs sm:text-sm">
               <Link to="/auth">Entrar</Link>
             </Button>
             <Button variant="hero" size="sm" asChild className="hidden sm:inline-flex">
-              <Link to="/dashboard">Começar Grátis</Link>
+              <Link to="/auth">Começar Grátis</Link>
             </Button>
           </div>
         </div>
@@ -93,7 +93,7 @@ export default function LandingPage() {
               </p>
               <div className="flex flex-col sm:flex-row gap-4">
                 <Button variant="hero" size="xl" asChild>
-                  <Link to="/dashboard">
+                  <Link to="/auth">
                     Experimente Grátis
                     <CheckCircle2 className="w-5 h-5 ml-1" />
                   </Link>
@@ -189,7 +189,7 @@ export default function LandingPage() {
             Junte-se a milhares de profissionais de saúde que já modernizaram sua gestão de agendamentos.
           </p>
           <Button variant="secondary" size="xl" asChild>
-            <Link to="/dashboard">
+            <Link to="/auth">
               Começar Agora — É Grátis
             </Link>
           </Button>

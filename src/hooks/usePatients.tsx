@@ -52,13 +52,39 @@ export const usePatients = () => {
         .single();
 
       if (error) throw error;
+      
+      // If patient has email and CPF, create a user account for the patient portal
+      if (patient.email && patient.cpf) {
+        try {
+          const response = await supabase.functions.invoke("register-patient-user", {
+            body: {
+              email: patient.email,
+              cpf: patient.cpf,
+              name: patient.name,
+              phone: patient.phone,
+              patient_id: data.id,
+            },
+          });
+          
+          if (response.error) {
+            console.error("Error creating patient user account:", response.error);
+          }
+        } catch (err) {
+          console.error("Failed to create patient user account:", err);
+        }
+      }
+      
       return data as Patient;
     },
-    onSuccess: () => {
+    onSuccess: (data, variables) => {
       queryClient.invalidateQueries({ queryKey: ["patients"] });
+      
+      const hasPortalAccess = variables.email && variables.cpf;
       toast({
         title: "Paciente cadastrado",
-        description: "Paciente adicionado com sucesso.",
+        description: hasPortalAccess 
+          ? `Paciente adicionado. Acesso ao portal: ${variables.email} / Senha: CPF`
+          : "Paciente adicionado com sucesso.",
       });
     },
     onError: (error) => {
