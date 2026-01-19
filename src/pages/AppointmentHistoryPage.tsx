@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Search, Calendar, Clock, User, Pencil, Filter, FileText, DollarSign, DoorOpen } from "lucide-react";
+import { Search, Calendar, Clock, User, Pencil, Filter, FileText, DollarSign, DoorOpen, Trash2 } from "lucide-react";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,6 +17,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
@@ -43,8 +53,10 @@ export default function AppointmentHistoryPage() {
   const [filterPatient, setFilterPatient] = useState<string>("all");
   const [editingAppointment, setEditingAppointment] = useState<Appointment | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [appointmentToDelete, setAppointmentToDelete] = useState<Appointment | null>(null);
 
-  const { appointments, isLoading, updateAppointment } = useAppointments();
+  const { appointments, isLoading, updateAppointment, deleteAppointment } = useAppointments();
   const { patients } = usePatients();
   const { professionals } = useProfessionals();
   const { appointmentTypes } = useAppointmentTypes();
@@ -79,6 +91,18 @@ export default function AppointmentHistoryPage() {
     setIsFormOpen(false);
   };
 
+  const handleDeleteClick = (appointment: Appointment) => {
+    setAppointmentToDelete(appointment);
+    setDeleteDialogOpen(true);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (appointmentToDelete) {
+      await deleteAppointment.mutateAsync(appointmentToDelete.id);
+    }
+    setDeleteDialogOpen(false);
+    setAppointmentToDelete(null);
+  };
   // Stats
   const totalAppointments = appointments.length;
   const completedAppointments = appointments.filter(a => a.status === "completed").length;
@@ -299,6 +323,14 @@ export default function AppointmentHistoryPage() {
                         >
                           <Pencil className="w-4 h-4" />
                         </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleDeleteClick(appointment)}
+                          className="text-destructive hover:text-destructive"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
                       </div>
                     </div>
                   );
@@ -319,6 +351,26 @@ export default function AppointmentHistoryPage() {
         professionals={professionals}
         existingAppointments={appointments}
       />
+
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir Atendimento</AlertDialogTitle>
+            <AlertDialogDescription>
+              Tem certeza que deseja excluir este atendimento? Esta ação não pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmDelete}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Excluir
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </DashboardLayout>
   );
 }

@@ -5,9 +5,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Patient } from "@/hooks/usePatients";
 import { useHealthPlans } from "@/hooks/useHealthPlans";
-import { Loader2 } from "lucide-react";
+import { Loader2, AlertCircle } from "lucide-react";
+import { formatCPF, validateCPF, cleanCPF } from "@/lib/cpfValidator";
 
 interface PatientFormDialogProps {
   open: boolean;
@@ -46,6 +48,7 @@ const PatientFormDialog = ({
     notes: null,
     health_plan_id: null,
   });
+  const [cpfError, setCpfError] = useState<string | null>(null);
 
   useEffect(() => {
     if (patient) {
@@ -54,7 +57,7 @@ const PatientFormDialog = ({
         email: patient.email,
         phone: patient.phone,
         birth_date: patient.birth_date,
-        cpf: patient.cpf,
+        cpf: patient.cpf ? formatCPF(patient.cpf) : null,
         address: patient.address,
         notes: patient.notes,
         health_plan_id: patient.health_plan_id || null,
@@ -71,11 +74,46 @@ const PatientFormDialog = ({
         health_plan_id: null,
       });
     }
+    setCpfError(null);
   }, [patient, open]);
+
+  const handleCPFChange = (value: string) => {
+    const formatted = formatCPF(value);
+    setFormData({ ...formData, cpf: formatted || null });
+    
+    const cleaned = cleanCPF(value);
+    if (cleaned.length === 11) {
+      if (!validateCPF(cleaned)) {
+        setCpfError("CPF inválido");
+      } else {
+        setCpfError(null);
+      }
+    } else if (cleaned.length > 0) {
+      setCpfError(null);
+    } else {
+      setCpfError(null);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await onSubmit(formData);
+    
+    // Validate CPF if provided
+    if (formData.cpf) {
+      const cleaned = cleanCPF(formData.cpf);
+      if (cleaned.length > 0 && !validateCPF(cleaned)) {
+        setCpfError("CPF inválido. Por favor, verifique o número.");
+        return;
+      }
+    }
+    
+    // Submit with cleaned CPF
+    const dataToSubmit = {
+      ...formData,
+      cpf: formData.cpf ? cleanCPF(formData.cpf) : null,
+    };
+    
+    await onSubmit(dataToSubmit);
     onOpenChange(false);
   };
 
@@ -139,9 +177,18 @@ const PatientFormDialog = ({
               <Input
                 id="cpf"
                 value={formData.cpf ?? ""}
-                onChange={(e) => setFormData({ ...formData, cpf: e.target.value || null })}
+                onChange={(e) => handleCPFChange(e.target.value)}
                 disabled={isLoading}
+                placeholder="000.000.000-00"
+                maxLength={14}
+                className={cpfError ? "border-destructive" : ""}
               />
+              {cpfError && (
+                <Alert variant="destructive" className="py-2">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription>{cpfError}</AlertDescription>
+                </Alert>
+              )}
             </div>
 
             <div className="col-span-1 sm:col-span-2 space-y-2">
