@@ -65,7 +65,7 @@ export default function ProfessionalFormDialog({
         specialty: professional.specialty,
         crm: professional.crm,
         email: professional.email,
-        phone: professional.phone,
+        phone: professional.phone ? formatPhone(professional.phone) : null,
         avatar_url: professional.avatar_url,
         is_active: professional.is_active,
         working_hours: professional.working_hours || defaultWorkingHours,
@@ -84,9 +84,24 @@ export default function ProfessionalFormDialog({
     }
   }, [professional, open]);
 
+  const handlePhoneChange = (value: string) => {
+    const formatted = formatPhone(value);
+    setFormData({ ...formData, phone: formatted || null });
+  };
+
+  const handleCRMChange = (value: string) => {
+    const formatted = formatCRM(value);
+    setFormData({ ...formData, crm: formatted || null });
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await onSubmit(formData);
+    // Clean phone before submitting
+    const dataToSubmit = {
+      ...formData,
+      phone: formData.phone ? cleanPhone(formData.phone) : null,
+    };
+    await onSubmit(dataToSubmit);
   };
 
   const updateWorkingHours = (day: string, field: "start" | "end", value: string) => {
