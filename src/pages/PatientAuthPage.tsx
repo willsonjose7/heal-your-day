@@ -126,14 +126,14 @@ export default function PatientAuthPage() {
       if (authError) throw authError;
 
       if (authData.user) {
-        // Create patient user record
+        // Create patient user record with cleaned phone
         const { error: patientError } = await supabase
           .from("patient_users")
           .insert({
             user_id: authData.user.id,
             name: signupData.name,
             email: signupData.email,
-            phone: signupData.phone || null,
+            phone: signupData.phone ? cleanPhone(signupData.phone) : null,
           });
 
         if (patientError) throw patientError;
