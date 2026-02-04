@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { Link } from "react-router-dom";
+import { formatPhone, cleanPhone } from "@/lib/inputMasks";
 
 export default function PatientAuthPage() {
   const navigate = useNavigate();
