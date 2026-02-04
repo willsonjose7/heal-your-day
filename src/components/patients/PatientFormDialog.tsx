@@ -163,8 +163,10 @@ const PatientFormDialog = ({
               <Input
                 id="phone"
                 value={formData.phone ?? ""}
-                onChange={(e) => setFormData({ ...formData, phone: e.target.value || null })}
+                onChange={(e) => handlePhoneChange(e.target.value)}
                 disabled={isLoading}
+                placeholder="(00) 00000-0000"
+                maxLength={15}
               />
             </div>
 
