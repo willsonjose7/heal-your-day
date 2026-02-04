@@ -10,6 +10,7 @@ import { Patient } from "@/hooks/usePatients";
 import { useHealthPlans } from "@/hooks/useHealthPlans";
 import { Loader2, AlertCircle } from "lucide-react";
 import { formatCPF, validateCPF, cleanCPF } from "@/lib/cpfValidator";
+import { formatPhone, cleanPhone } from "@/lib/inputMasks";
 
 interface PatientFormDialogProps {
   open: boolean;
