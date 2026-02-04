@@ -10,6 +10,7 @@ import { Patient } from "@/hooks/usePatients";
 import { useHealthPlans } from "@/hooks/useHealthPlans";
 import { Loader2, AlertCircle } from "lucide-react";
 import { formatCPF, validateCPF, cleanCPF } from "@/lib/cpfValidator";
+import { formatPhone, cleanPhone } from "@/lib/inputMasks";
 
 interface PatientFormDialogProps {
   open: boolean;
@@ -55,7 +56,7 @@ const PatientFormDialog = ({
       setFormData({
         name: patient.name,
         email: patient.email,
-        phone: patient.phone,
+        phone: patient.phone ? formatPhone(patient.phone) : null,
         birth_date: patient.birth_date,
         cpf: patient.cpf ? formatCPF(patient.cpf) : null,
         address: patient.address,
@@ -76,6 +77,11 @@ const PatientFormDialog = ({
     }
     setCpfError(null);
   }, [patient, open]);
+
+  const handlePhoneChange = (value: string) => {
+    const formatted = formatPhone(value);
+    setFormData({ ...formData, phone: formatted || null });
+  };
 
   const handleCPFChange = (value: string) => {
     const formatted = formatCPF(value);
@@ -107,10 +113,11 @@ const PatientFormDialog = ({
       }
     }
     
-    // Submit with cleaned CPF
+    // Submit with cleaned CPF and phone
     const dataToSubmit = {
       ...formData,
       cpf: formData.cpf ? cleanCPF(formData.cpf) : null,
+      phone: formData.phone ? cleanPhone(formData.phone) : null,
     };
     
     await onSubmit(dataToSubmit);
@@ -156,8 +163,10 @@ const PatientFormDialog = ({
               <Input
                 id="phone"
                 value={formData.phone ?? ""}
-                onChange={(e) => setFormData({ ...formData, phone: e.target.value || null })}
+                onChange={(e) => handlePhoneChange(e.target.value)}
                 disabled={isLoading}
+                placeholder="(00) 00000-0000"
+                maxLength={15}
               />
             </div>
 

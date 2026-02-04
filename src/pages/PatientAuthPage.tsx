@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { Link } from "react-router-dom";
+import { formatPhone, cleanPhone } from "@/lib/inputMasks";
 
 export default function PatientAuthPage() {
   const navigate = useNavigate();
@@ -125,14 +126,14 @@ export default function PatientAuthPage() {
       if (authError) throw authError;
 
       if (authData.user) {
-        // Create patient user record
+        // Create patient user record with cleaned phone
         const { error: patientError } = await supabase
           .from("patient_users")
           .insert({
             user_id: authData.user.id,
             name: signupData.name,
             email: signupData.email,
-            phone: signupData.phone || null,
+            phone: signupData.phone ? cleanPhone(signupData.phone) : null,
           });
 
         if (patientError) throw patientError;
@@ -292,7 +293,9 @@ export default function PatientAuthPage() {
                       <Input
                         id="signup-phone"
                         value={signupData.phone}
-                        onChange={(e) => setSignupData({ ...signupData, phone: e.target.value })}
+                        onChange={(e) => setSignupData({ ...signupData, phone: formatPhone(e.target.value) })}
+                        placeholder="(00) 00000-0000"
+                        maxLength={15}
                       />
                     </div>
                     <div className="space-y-2">

@@ -11,6 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Professional, ProfessionalInsert } from "@/hooks/useProfessionals";
+import { formatPhone, cleanPhone } from "@/lib/inputMasks";
+import { formatCRM } from "@/lib/inputMasks";
 
 interface ProfessionalFormDialogProps {
   open: boolean;
@@ -63,7 +65,7 @@ export default function ProfessionalFormDialog({
         specialty: professional.specialty,
         crm: professional.crm,
         email: professional.email,
-        phone: professional.phone,
+        phone: professional.phone ? formatPhone(professional.phone) : null,
         avatar_url: professional.avatar_url,
         is_active: professional.is_active,
         working_hours: professional.working_hours || defaultWorkingHours,
@@ -82,9 +84,24 @@ export default function ProfessionalFormDialog({
     }
   }, [professional, open]);
 
+  const handlePhoneChange = (value: string) => {
+    const formatted = formatPhone(value);
+    setFormData({ ...formData, phone: formatted || null });
+  };
+
+  const handleCRMChange = (value: string) => {
+    const formatted = formatCRM(value);
+    setFormData({ ...formData, crm: formatted || null });
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await onSubmit(formData);
+    // Clean phone before submitting
+    const dataToSubmit = {
+      ...formData,
+      phone: formData.phone ? cleanPhone(formData.phone) : null,
+    };
+    await onSubmit(dataToSubmit);
   };
 
   const updateWorkingHours = (day: string, field: "start" | "end", value: string) => {
@@ -151,7 +168,8 @@ export default function ProfessionalFormDialog({
               <Input
                 id="crm"
                 value={formData.crm || ""}
-                onChange={(e) => setFormData({ ...formData, crm: e.target.value || null })}
+                onChange={(e) => handleCRMChange(e.target.value)}
+                placeholder="CRM/UF 123456"
               />
             </div>
             <div className="space-y-2">
@@ -168,7 +186,9 @@ export default function ProfessionalFormDialog({
               <Input
                 id="phone"
                 value={formData.phone || ""}
-                onChange={(e) => setFormData({ ...formData, phone: e.target.value || null })}
+                onChange={(e) => handlePhoneChange(e.target.value)}
+                placeholder="(00) 00000-0000"
+                maxLength={15}
               />
             </div>
             <div className="flex items-center gap-4 pt-6">
