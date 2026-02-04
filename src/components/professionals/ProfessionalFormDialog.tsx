@@ -11,6 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Professional, ProfessionalInsert } from "@/hooks/useProfessionals";
+import { formatPhone, cleanPhone } from "@/lib/inputMasks";
+import { formatCRM } from "@/lib/inputMasks";
 
 interface ProfessionalFormDialogProps {
   open: boolean;
