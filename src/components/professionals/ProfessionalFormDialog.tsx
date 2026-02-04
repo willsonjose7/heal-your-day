@@ -168,7 +168,8 @@ export default function ProfessionalFormDialog({
               <Input
                 id="crm"
                 value={formData.crm || ""}
-                onChange={(e) => setFormData({ ...formData, crm: e.target.value || null })}
+                onChange={(e) => handleCRMChange(e.target.value)}
+                placeholder="CRM/UF 123456"
               />
             </div>
             <div className="space-y-2">
