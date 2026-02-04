@@ -56,7 +56,7 @@ const PatientFormDialog = ({
       setFormData({
         name: patient.name,
         email: patient.email,
-        phone: patient.phone,
+        phone: patient.phone ? formatPhone(patient.phone) : null,
         birth_date: patient.birth_date,
         cpf: patient.cpf ? formatCPF(patient.cpf) : null,
         address: patient.address,
@@ -77,6 +77,11 @@ const PatientFormDialog = ({
     }
     setCpfError(null);
   }, [patient, open]);
+
+  const handlePhoneChange = (value: string) => {
+    const formatted = formatPhone(value);
+    setFormData({ ...formData, phone: formatted || null });
+  };
 
   const handleCPFChange = (value: string) => {
     const formatted = formatCPF(value);
