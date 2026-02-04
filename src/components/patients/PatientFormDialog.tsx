@@ -113,10 +113,11 @@ const PatientFormDialog = ({
       }
     }
     
-    // Submit with cleaned CPF
+    // Submit with cleaned CPF and phone
     const dataToSubmit = {
       ...formData,
       cpf: formData.cpf ? cleanCPF(formData.cpf) : null,
+      phone: formData.phone ? cleanPhone(formData.phone) : null,
     };
     
     await onSubmit(dataToSubmit);
