@@ -293,7 +293,9 @@ export default function PatientAuthPage() {
                       <Input
                         id="signup-phone"
                         value={signupData.phone}
-                        onChange={(e) => setSignupData({ ...signupData, phone: e.target.value })}
+                        onChange={(e) => setSignupData({ ...signupData, phone: formatPhone(e.target.value) })}
+                        placeholder="(00) 00000-0000"
+                        maxLength={15}
                       />
                     </div>
                     <div className="space-y-2">
