@@ -26,6 +26,7 @@ import PatientAuthPage from "./pages/PatientAuthPage";
 import PatientPortalPage from "./pages/PatientPortalPage";
 import AppointmentTypesPage from "./pages/AppointmentTypesPage";
 import AppointmentHistoryPage from "./pages/AppointmentHistoryPage";
+import SubscriptionPage from "./pages/SubscriptionPage";
 
 const queryClient = new QueryClient();
 
